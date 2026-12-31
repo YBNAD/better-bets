@@ -176,7 +176,8 @@ function picks(bk){const out=[],[,lo,hi]=BANDS[band],value=band=='value';for(con
     // the hardest line that still lands in this range
     else if(!best||c<best.p)best=l}
    if(!best||F.match&&(under?good>=.97:good<=1.03))continue;if(F.hit){const[a,n]=last(best,10);if(n<Math.min(10,SP[sport].min+2)||a/n<F.hit/10)continue}if(F.noflag&&flags(best).length)continue;out.push(best)}}}
- return out.sort((a,b)=>value?b.ev-a.ev:b.p-a.p)}
+ // picks a sportsbook is actually offering come first
+ const has=IX[sport]?new Map(out.map(l=>[l,priceOf(l)?1:0])):null;return out.sort((a,b)=>value?b.ev-a.ev:(has?has.get(b)-has.get(a):0)||b.p-a.p)}
 /* Go big: reach a target payout with the best chance of hitting. One leg per game, so prices really multiply, all from one book so it can be sent.
    Each leg's chance is averaged with what the odds imply, because a pick that looks too good is usually the stats missing something. */
 const BIG=[[11,'$100'],[51,'$500'],[101,'$1,000'],[501,'$5,000'],[1001,'$10,000'],[10001,'$100,000']];
@@ -246,7 +247,7 @@ function buildV(){if(!games.some(g=>g.sp==sport&&new Date(g.t)>Date.now()))retur
  <p class="ft">Chance for each leg</p>${range()}<p class="ft">Repeats</p>${chips([['player','One per player'],['game','One per game'],['any','Any']],F.per,'fper')}
  ${n?`<p class="m" style="margin-top:14px">Using your ${n==1?'filter':n+' filters'} from Picks. <button class="lnk" data-freset style="text-decoration:underline">Clear</button></p>`:''}
  <p id="wm" style="margin-top:14px">${wantMsg(L)}</p><button class="big" data-build ${L.length?'':'disabled'}>Build it</button></div>${bigV()}`}
-const ICON={good:'<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="17" fill="#f6f6f8"/><path d="M10 18.5l5.5 5.5L26 13" fill="none" stroke="#000" stroke-width="4"/></svg>',bad:'<svg viewBox="0 0 36 36"><rect x="1" y="1" width="34" height="34" rx="6" fill="none" stroke="#f6f6f8" stroke-width="2"/><path d="M11 11l14 14M25 11L11 25" stroke="#f6f6f8" stroke-width="4"/></svg>',close:'<svg viewBox="0 0 36 36"><path d="M18 2l17 31H1z" fill="#ffd23f"/><path d="M18 12v11M18 26v4" stroke="#000" stroke-width="4"/></svg>'};
+const ICON={good:'<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="17" fill="#000"/><path d="M10 18.5l5.5 5.5L26 13" fill="none" stroke="#fff" stroke-width="4"/></svg>',bad:'<svg viewBox="0 0 36 36"><rect x="1" y="1" width="34" height="34" rx="6" fill="none" stroke="#000" stroke-width="3"/><path d="M11 11l14 14M25 11L11 25" stroke="#000" stroke-width="4"/></svg>',close:'<svg viewBox="0 0 36 36"><path d="M18 2l17 31H1z" fill="#ffd23f"/><path d="M18 12v11M18 26v4" stroke="#000" stroke-width="4"/></svg>'};
 const oneIn=p=>p<1e-6?'Hits less than 1 time in a million.':p>=.5?`Hits about ${Math.round(p*10)} times out of 10.`:`Hits about 1 time in ${(p>.1?Math.round(1/p):+(1/p).toPrecision(2)).toLocaleString('en-US')}.`;
 // What the whole parlay pays right now at the book that has every leg. Same-game legs can't be multiplied, so those need the book's own odds.
 function payNow(L=legs){if(!L.length)return null;if(new Set(L.map(l=>l.gid)).size<L.length)return{same:true};let b=null;for(const bk in BOOK){let d=1;for(const l of L){const x=IX[l.sp]?.get([nm(l.name),l.s,+l.under].join('|'))?.get(l.k)?.[bk];if(!x||!toDec(x[0])){d=0;break}d*=toDec(x[0])}if(d&&(!b||d>b.d))b={bk,d}}return b}
