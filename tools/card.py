@@ -45,10 +45,16 @@ path = sys.argv[1]
 card = json.load(open(path)) if os.path.exists(path) else {}
 with sync_playwright() as p:
     page = p.chromium.launch().new_page()
+    notes = []
+    page.on("console", lambda m: m.type == "error" and notes.append(m.text[:200]))
+    page.on("requestfailed", lambda r: notes.append(f"{r.url[:90]} {r.failure}"))
+    page.on("response", lambda r: r.status >= 400 and notes.append(f"{r.status} {r.url[:90]}"))
     page.goto(URL)
     page.wait_for_function("Object.values(ST).some(x => x == 'ok' || x == 'err')", timeout=180000)
     out = page.evaluate(JS, card)
 json.dump(out["card"], open(path, "w"), separators=(",", ":"))
 print("waiting:", out["locked"], "totals:", out["card"]["totals"], "problems:", out["log"])
+if out["log"]:
+    print("::warning::" + " | ".join(out["log"] + notes[:6]).replace("\n", " "))
 if len(out["log"]) == 2:
     sys.exit(1)

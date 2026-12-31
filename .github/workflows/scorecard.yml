@@ -21,7 +21,7 @@ jobs:
           git config user.name "scorecard"
           git config user.email "actions@users.noreply.github.com"
           if git fetch origin data; then git worktree add ../data FETCH_HEAD; else git worktree add --detach ../data && git -C ../data checkout --orphan data && git -C ../data rm -rfq .; fi
-          python tools/card.py ../data/card.json
+          python tools/card.py ../data/card.json 2> err.txt || { cat err.txt; echo "::error::$(tail -c 600 err.txt | tr "\n" " ")"; exit 1; }
           cd ../data
           git add card.json
           git commit -qm "Update scorecard" || exit 0
