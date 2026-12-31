@@ -2,8 +2,11 @@
 // Only two lookups are allowed, and lines are shared for 3 minutes so everyone stays under the free limit.
 const API = "https://api.prop-line.com/v1/";
 const OK_ORIGIN = "https://ybnad.github.io";
-const MARKETS = "player_points,player_rebounds,player_assists,player_threes,player_points_rebounds_assists,player_steals,player_blocks";
-const LINES = `sports/basketball_nba/odds?markets=${MARKETS}&bookmakers=fanduel,draftkings&includeBookIds=true`;
+const PICK: Record<string, { keys: string[]; markets: string }> = {
+  nba: { keys: ["basketball_nba"], markets: "player_points,player_rebounds,player_assists,player_threes,player_points_rebounds_assists,player_steals,player_blocks" },
+  nfl: { keys: ["football_nfl", "americanfootball_nfl"], markets: "player_pass_yds,player_pass_tds,player_pass_completions,player_pass_attempts,player_rush_yds,player_rush_attempts,player_receptions,player_reception_yds,player_rush_reception_yds,player_anytime_td" },
+};
+const linesPath = (key: string, markets: string) => `sports/${key}/odds?markets=${markets}&bookmakers=fanduel,draftkings&includeBookIds=true`;
 const cache = new Map<string, { at: number; status: number; body: string }>();
 
 // Keep only what the app needs: about 6 MB becomes a few hundred KB.
@@ -22,7 +25,9 @@ function trim(body: string) {
         for (const o of m.outcomes ?? []) {
           const plus = /^(\d+)\+/.exec(o.name ?? ""), under = /^under$/i.test(o.name ?? "");
           const k = plus ? +plus[1] : (under || /^over$/i.test(o.name ?? "")) && o.point > 0 && o.point % 1 === 0.5 ? o.point + 0.5 : 0;
-          if (k && o.outcome_id != null && o.book_outcome_id) rows.push([o.description, m.key, k, under ? 1 : 0, o.price, o.outcome_id]);
+          const td = m.key === "player_anytime_td" && !/^(no|under|over)$/i.test(o.name ?? "");
+          if (td && o.outcome_id != null && o.book_outcome_id) rows.push([o.description || o.name, m.key, 1, 0, o.price, o.outcome_id]);
+          else if (k && o.outcome_id != null && o.book_outcome_id) rows.push([o.description, m.key, k, under ? 1 : 0, o.price, o.outcome_id]);
         }
       }
       return [b.key, rows];
@@ -44,9 +49,13 @@ Deno.serve(async (req) => {
 
   const url = new URL(req.url);
   const ids = url.searchParams.get("outcome_ids");
-  let path: string, keep: number;
+  let path: string, keep: number, backup = "", lines = false;
   if (url.pathname.endsWith("/lines")) {
-    path = LINES;
+    const s = PICK[url.searchParams.get("sport") ?? "nba"];
+    if (!s) return say(404, "unknown sport");
+    lines = true;
+    path = linesPath(s.keys[0], s.markets);
+    if (s.keys[1]) backup = linesPath(s.keys[1], s.markets);
     keep = 180_000;
   } else if (url.pathname.endsWith("/slip") && ids && /^[\w.-]{1,40}(,[\w.-]{1,40}){0,11}$/.test(ids)) {
     path = `bet-links/parlay?outcome_ids=${ids}`;
@@ -58,9 +67,11 @@ Deno.serve(async (req) => {
   const hit = cache.get(path);
   if (hit && Date.now() - hit.at < keep) return new Response(hit.body, { status: hit.status, headers });
   try {
-    const r = await fetch(API + path, { headers: { "X-API-Key": key }, signal: AbortSignal.timeout(20_000) });
+    const ask = (p: string) => fetch(API + p, { headers: { "X-API-Key": key }, signal: AbortSignal.timeout(25_000) });
+    let r = await ask(path);
+    if (r.status === 404 && backup) r = await ask(backup);
     let body = await r.text();
-    if (r.ok && path === LINES) body = trim(body);
+    if (r.ok && lines) body = trim(body);
     if (r.ok) {
       if (cache.size > 50) cache.clear();
       cache.set(path, { at: Date.now(), status: 200, body });
