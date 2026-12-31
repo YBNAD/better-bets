@@ -1,0 +1,28 @@
+name: Scorecard
+# Locks in the app's top picks before games and grades them after. Results live on the "data" branch.
+on:
+  schedule:
+    - cron: "17 1,3,13,15,17,19,21,23 * * *"
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/scorecard.yml", "tools/card.py"]
+permissions:
+  contents: write
+concurrency: scorecard
+jobs:
+  card:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Lock and grade
+        run: |
+          git config user.name "scorecard"
+          git config user.email "actions@users.noreply.github.com"
+          if git fetch origin data; then git worktree add ../data FETCH_HEAD; else git worktree add --detach ../data && git -C ../data checkout --orphan data && git -C ../data rm -rfq .; fi
+          python tools/card.py ../data/card.json
+          cd ../data
+          git add card.json
+          git commit -qm "Update scorecard" || exit 0
+          git push origin HEAD:data
