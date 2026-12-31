@@ -27,13 +27,15 @@ nav button{height:60px;color:var(--mute);font-size:15px}nav [aria-current]{color
 .empty{padding:44px 0;color:var(--mute);text-align:center}
 .ver{border-radius:16px;background:var(--soft);padding:18px;margin-top:16px}.ver .v{display:flex;gap:12px;align-items:center;font-size:24px;font-weight:700;line-height:1.15}
 .ver svg{flex:none;width:36px;height:36px}.ver ul{margin:12px 0 0;padding-left:18px}.ver li{margin:6px 0}
-.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}.duo .n{font:700 48px/1 "Barlow Condensed",sans-serif}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}.duo .n{overflow-wrap:anywhere;font:700 48px/1 "Barlow Condensed",sans-serif}
 label.f{display:block;margin-top:16px}label.f span{display:block;margin-bottom:6px;font-weight:600}
 .bars{display:flex;align-items:flex-end;gap:5px;height:170px;position:relative;margin:28px 0 4px}.bars>div{flex:1;border-radius:4px 4px 0 0;position:relative;min-height:2px}
 .bars .y{background:var(--ink)}.bars .n{border:2px solid var(--mute);border-bottom:0}.bars i{position:absolute;top:-21px;left:0;right:0;text-align:center;font:600 14px Barlow,system-ui,sans-serif}.bars hr{position:absolute;left:0;right:0;margin:0;border:0;border-top:2px dashed var(--hi)}
 .opp{display:flex;gap:5px}.opp span{flex:1;text-align:center;font-size:11px;color:var(--mute);overflow:hidden}
 .step{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;text-align:center;background:var(--soft);border-radius:12px;margin-top:14px}.step button{font-size:26px;min-height:56px}.step b{font-size:21px}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:11px 0;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}th{color:var(--mute);font-size:14px;font-weight:600}
+.filt{background:var(--soft);border-radius:16px;padding:4px 14px 14px;margin-top:10px}.filt .chips button{background:#26262b}.filt .chips [aria-pressed=true]{background:var(--ink)}.ft{font-weight:600;margin-top:16px}.filt .chips{padding-top:6px}.filt .big.q{background:#26262b}
+#wn{width:92px;text-align:right;font:700 32px/1 "Barlow Condensed",sans-serif;appearance:textfield;-moz-appearance:textfield}#wn::-webkit-inner-spin-button{appearance:none}.step label span{font-size:19px;font-weight:600}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}button:disabled{opacity:.45}
 .prog{height:4px;background:var(--soft);margin-top:14px;border-radius:2px;overflow:hidden}.prog div{height:100%;background:var(--ink)}
 </style></head><body>
 <header><div class="in"><h1 id="ttl">Better Bets</h1></div></header>
@@ -58,9 +60,12 @@ const legHit=(l,g)=>(val(g,l.s)>=l.k)!=!!l.under;
 // Legs from the same team tend to rise and fall together, so check how often both really hit in the same games.
 function lift(a,b){if(a.team!=b.team)return 1;const B=new Map(b.games.map(g=>[g.id,g]));let n=0,x=0,y=0,z=0;for(const g of a.games){const o=B.get(g.id);if(!o)continue;n++;const p=legHit(a,g),q=legHit(b,o);x+=p;y+=q;z+=p&&q}
  if(n<8||!x||!y)return 1;return clamp(1+(z*n/(x*y)-1)*n/(n+15),.75,1.35)}
-function parlay(legs){const ps=legs.map(pLeg);let p=ps.reduce((a,b)=>a*b,1),raw=p;for(let i=0;i<legs.length;i++)for(let j=i+1;j<legs.length;j++)p*=lift(legs[i],legs[j]);return{p:Math.min(p,...ps),raw,ps}}
+function parlay(legs){const ps=legs.map(pLeg),raw=ps.reduce((a,b)=>a*b,1);let p=raw;
+ // Each team's legs: average how much its pairs move together, once per extra leg, so big parlays don't snowball.
+ for(const t of new Set(legs.map(l=>l.team))){const g=legs.filter(l=>l.team==t);if(g.length<2)continue;let a=0,n=0;for(let i=0;i<g.length;i++)for(let j=i+1;j<g.length;j++){a+=Math.log(lift(g[i],g[j]));n++}p*=Math.exp(a/n*(g.length-1))}
+ return{p:Math.min(p,...ps),raw,ps}}
 const toDec=a=>a>=100?1+a/100:a<=-100?1+100/-a:NaN;
-const toAm=p=>{const d=1/p,a=d>=2?(d-1)*100:-100/(d-1),r=Math.abs(a)>=1000?50:Math.abs(a)>=200?10:5,v=Math.round(Math.abs(a)/r)*r;return(a>0?'+':'-')+Math.max(100,v)};
+const toAm=p=>{if(p<1e-6)return'+99M or more';const d=1/p,a=d>=2?(d-1)*100:-100/(d-1),r=Math.abs(a)>=1000?50:Math.abs(a)>=200?10:5,v=Math.abs(a)>=1e4?+Math.abs(a).toPrecision(2):Math.round(Math.abs(a)/r)*r;return(a>0?'+':'-')+(v>=1e4?v.toLocaleString('en-US'):Math.max(100,v))};
 function verdict(p,odds,n){const dec=toDec(odds);if(!dec)return null;const be=1/dec,r=p/be,need=Math.max(1.1,1+.05*n);return{be,r,ev:p*dec-1,v:r>1.5?'check':r>=need?'good':r<1?'bad':'close'}}
 /* ---------- data ---------- */
 const S='https://site.api.espn.com/apis/site/v2/sports/basketball/nba/',W='https://site.web.api.espn.com/apis/common/v3/';
@@ -68,7 +73,7 @@ const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=
 const load=(k,d)=>{try{return JSON.parse(localStorage['bb_'+k])??d}catch{return d}},save=(k,v)=>{try{localStorage['bb_'+k]=JSON.stringify(v)}catch{}};
 const grab=async u=>{for(let t=0;;t++){const c=new AbortController(),q=setTimeout(()=>c.abort(),15000);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw Error(r.status);return await r.json()}catch(e){if(t)throw e}finally{clearTimeout(q)}}};
 const ymd=d=>`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
-let games=[],players=[],def={},hurt={},logs={},when=null,state='load',prog=0,tab='board',band=load('band','safe'),stat='all',only='',view=null,legs=[],odds='',q='',defOK=false,hurtOK=false,more=false,missed=0,searching=0;
+let games=[],players=[],def={},hurt={},logs={},when=null,state='load',prog=0,tab='board',band=load('band','safe'),view=null,want=load('want',3),showF=false,mix=0,legs=[],odds='',q='',defOK=false,hurtOK=false,more=false,missed=0,searching=0;
 const BANDS={safe:['Safest',.8,.951],mid:['Middle',.65,.8],long:['Bigger payout',.5,.65]};
 function parseLog(j){const ix=n=>j.names.indexOf(n),I={min:ix('minutes'),pts:ix('points'),reb:ix('totalRebounds'),ast:ix('assists'),stl:ix('steals'),blk:ix('blocks'),t:ix('threePointFieldGoalsMade-threePointFieldGoalsAttempted')};const out=[];
  for(const t of j.seasonTypes||[]){if(/preseason/i.test(t.displayName))continue;for(const c of t.categories||[]){if(c.type&&c.type!='event')continue;for(const e of c.events||[]){const v=j.events?.[e.eventId];if(!v||v.team?.isAllStar)continue;const s=e.stats,n=i=>parseFloat(s[i])||0;if(!n(I.min))continue;
@@ -84,7 +89,7 @@ const fac=(t,s)=>def[t]?clamp(1+(def[t][s]-1)*.6,.88,1.12):1;
 function adjFor(gs,s,opp){let a=0,b=0;gs.forEach((g,i)=>{const w=Math.pow(.5,i/10);a+=w*fac(g.o,s);b+=w});return fac(opp,s)/(a/b||1)}
 const gameOf=t=>games.find(g=>g.h.id==t||g.a.id==t);
 function leg(pl,s,k,under){const g=gameOf(pl.team),gs=logs[pl.id];if(!g||!gs||gs.length<8)return null;const home=g.h.id==pl.team,opp=home?g.a:g.h;return{pid:pl.id,name:pl.name,team:pl.team,ab:(home?g.h:g.a).ab,opp:opp.id,oab:opp.ab,home,gid:g.id,s,k,under:!!under,games:gs,adj:adjFor(gs,s,opp.id)}}
-async function boot(){state='load';prog=0;draw();try{
+async function boot(){state='load';prog=0;curve={};memo=null;draw();try{
  const d=new Date();games=[];for(let i=0;i<4&&!games.length;i++){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()+i,12),j=await grab(`${S}scoreboard?dates=${ymd(x)}`);when=x;
   games=(j.events||[]).filter(e=>(e.status?.type?.state||e.competitions[0].status?.type?.state)=='pre'&&!/postpon|cancel/i.test(e.status?.type?.description||'')).map(e=>{const c=e.competitions[0],f=h=>{const t=c.competitors.find(z=>z.homeAway==h).team;return{id:String(t.id),ab:t.abbreviation,n:t.shortDisplayName||t.displayName}};return{id:String(e.id),t:e.date,h:f('home'),a:f('away'),ln:c.odds?.[0]?.details||'',sp:Math.abs(parseFloat((c.odds?.[0]?.details||'').split(' ').pop()))||0}})}
  const [ath,df,inj]=await Promise.all([grab(`${W}sports/basketball/nba/statistics/byathlete?limit=600&page=1&sort=general.avgMinutes:desc`),grab(`${W}sports/basketball/nba/statistics/byteam?limit=30`).catch(()=>null),grab(`${S}injuries`).catch(()=>null)]);
@@ -93,17 +98,25 @@ async function boot(){state='load';prog=0;draw();try{
  players=(ath.athletes||[]).map(x=>{const a=x.athlete||x;return{id:String(a.id),name:a.displayName,team:String(a.teamId),min:x.categories.find(c=>c.name=='general')?.values?.[1]||0}});
  const todo=players.filter(p=>p.min>=22&&gameOf(p.team)&&!isOut(p.id));let i=0,done=0;missed=0;
  await Promise.all(Array.from({length:6},async()=>{while(i<todo.length){const p=todo[i++];try{await log(p.id)}catch{missed++}prog=++done/todo.length;if(tab=='board'&&!view){const b=$('pb');if(b)b.style.width=prog*100+'%'}}}));
+ F.games=F.games.filter(id=>games.some(g=>g.id==id));
  if(todo.length&&missed==todo.length)throw Error('logs');
  legs=load('legs',[]).filter(l=>gameOf(l.team)?.id==l.gid);const kept=[];for(const l of legs){try{await log(l.pid);const n=leg({id:l.pid,name:l.name,team:l.team},l.s,l.k,l.under);if(n)kept.push(n)}catch{}}legs=kept;
  state='ok'}catch(e){console.error(e);state='err'}draw()}
 const isOut=id=>/^(out|suspension|injured reserve)/i.test(hurt[id]?.st||'');
 /* ---------- picks ---------- */
-let memo=null;
-function picks(){const out=[],[,lo,hi]=BANDS[band];for(const p of players){if(!gameOf(p.team)||!logs[p.id]||isOut(p.id)||p.min<22)continue;if(only&&gameOf(p.team).id!=only)continue;
- for(const s of Object.keys(STATS)){if(stat=='all'?['stl','blk'].includes(s):stat!=s)continue;const base=leg(p,s,1);if(!base)continue;
+const F0={stats:[],games:[],side:'o',hit:0,where:'',match:false,noflag:false,per:'player'};let F={...F0,...load('filters',{})},memo=null,curve={};
+const setF=()=>{save('filters',F);more=false};
+const nF=()=>(F.stats.length>0)+(F.games.length>0)+(F.side!='o')+(F.hit>0)+(F.where!='')+F.match+F.noflag+(F.per!='player');
+const probs=(p,s,b)=>curve[p.id+s]??=STATS[s][1].map(k=>[k,pLeg({...b,k,under:false})]);
+function picks(){const out=[],[,lo,hi]=BANDS[band];for(const p of players){const g=gameOf(p.team);if(!g||!logs[p.id]||isOut(p.id)||p.min<22||F.games.length&&!F.games.includes(g.id))continue;
+ for(const s of Object.keys(STATS)){if(F.stats.length&&!F.stats.includes(s))continue;const b=leg(p,s,1);if(!b||F.where&&(F.where=='h')!=b.home)continue;const c=probs(p,s,b),good=fac(b.opp,s);
   // the hardest line that still lands in this range
-  for(const k of [...STATS[s][1]].reverse()){const l={...base,k},c=pLeg(l);if(c>=lo&&c<hi){out.push({...l,p:c});break}}}}
+  const add=(x,under)=>{if(!x)return;const l={...b,k:x[0],under,p:under?1-x[1]:x[1]};if(F.match&&(under?good>.985:good<1.015))return;if(F.hit){const[a,n]=last(l,10);if(n<10||a<F.hit)return}if(F.noflag&&flags(l).length)return;out.push(l)};
+  if(F.side!='u')add([...c].reverse().find(x=>x[1]>=lo&&x[1]<hi),false);if(F.side!='o')add(c.find(x=>1-x[1]>=lo&&1-x[1]<hi),true)}}
  return out.sort((a,b)=>b.p-a.p)}
+// How many legs can really be used at once with the "no repeats" choice.
+function pool(L){const seen=new Set();return L.filter(l=>{const k=F.per=='game'?l.gid:F.per=='player'?l.pid:l.pid+l.s;if(seen.has(k))return false;seen.add(k);return true})}
+function build(shuffle){let L=picks();if(shuffle)L=L.map(l=>[l,Math.random()]).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);return pool(L).slice(0,want).sort((a,b)=>b.p-a.p)}
 const what=l=>l.under?`Under ${l.k-.5} ${STATS[l.s][0]}`:`${l.k}+ ${STATS[l.s][0]}`;
 const pct=p=>Math.round(p*100)+'%';
 const last=(l,n)=>{const g=l.games.slice(0,n);return[g.filter(x=>legHit(l,x)).length,g.length]};
@@ -115,28 +128,41 @@ function row(l){const[a,b]=last(l,10),i=reg(l);return`<div class="row"><button c
 let R=[];const reg=l=>R.push(l)-1;
 /* ---------- screens ---------- */
 const chips=(o,cur,k)=>`<div class="chips">${o.map(([v,n])=>`<button data-${k}="${v}" aria-pressed="${v==cur}">${esc(n)}</button>`).join('')}</div>`;
-function board(){if(!games.length)return'<p class="empty">No NBA games coming up in the next few days.</p>';const L=picks(),day=when.toDateString()==new Date().toDateString()?'today':when.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
+const multi=(o,cur,k,all)=>`<div class="chips">${all?`<button data-${k}="" aria-pressed="${!cur.length}">${all}</button>`:''}${o.map(([v,n])=>`<button data-${k}="${v}" aria-pressed="${cur.includes(v)}">${esc(n)}</button>`).join('')}</div>`;
+const cap=x=>x[0].toUpperCase()+x.slice(1);
+function filt(){const t=x=>`<p class="ft">${x}</p>`;return`<div class="filt">${t('Stats (pick as many as you want)')}${multi(Object.entries(STATS).map(([k,v])=>[k,cap(v[0])]),F.stats,'fstats','All')}
+ ${t('Games')}${multi(games.map(g=>[g.id,`${g.a.ab} at ${g.h.ab}`]),F.games,'fgames','All')}
+ ${t('Over or under')}${chips([['o','Overs'],['u','Unders'],['b','Both']],F.side,'fside')}
+ ${t('Hit in his last 10 games')}${chips([[0,'Any'],[7,'7 or more'],[8,'8 or more'],[9,'9 or more'],[10,'All 10']],F.hit,'fhit')}
+ ${t('Home or away')}${chips([['','Any'],['h','Home'],['a','Away']],F.where,'fwhere')}
+ ${t('Only show')}${multi([['match','Good matchups'],['noflag','No warnings']],['match','noflag'].filter(k=>F[k]),'fon')}
+ ${t('When building, use')}${chips([['player','One leg per player'],['game','One leg per game'],['any','Repeats are fine']],F.per,'fper')}
+ ${nF()?'<button class="big q" data-freset>Clear filters</button>':''}</div>`}
+function wantMsg(L=picks()){const P=pool(L);if(!P.length)return'No picks match. Loosen the filters or change the range.';if(want>P.length)return`Only ${P.length} pick${P.length==1?'':'s'} fit right now, so you’d get ${P.length}. Loosen the filters for more.`;const p=parlay(P.slice(0,want)).p;return`The best ${want} would hit about ${chanceTxt(p)}. Up to ${P.length} fit right now.`}
+const p1=p=>p>=.1?(p*100).toFixed(1)+'%':p>=.001?(p*100).toFixed(2)+'%':'under 0.1%';
+const chanceTxt=p=>p<1e-6?'less than 1 time in a million':p>=.1?pct(p)+' of the time':`1 time in ${(+(1/p).toPrecision(2)).toLocaleString('en-US')}`;
+function board(){if(!games.length)return'<p class="empty">No NBA games coming up in the next few days.</p>';const L=picks(),mx=pool(L).length,day=when.toDateString()==new Date().toDateString()?'today':when.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
  return`<div style="padding-top:14px"><input class="box" id="q" type="search" placeholder="Look up any player" value="${esc(q)}" autocomplete="off"></div><div id="res"></div>
- ${chips(Object.entries(BANDS).map(([k,v])=>[k,v[0]]),band,'band')}${chips([['all','All stats'],...Object.entries(STATS).map(([k,v])=>[k,v[0][0].toUpperCase()+v[0].slice(1)])],stat,'stat')}${chips([['','All games'],...games.map(g=>[g.id,`${g.a.ab} at ${g.h.ab}`])],only,'game')}
+ ${chips(Object.entries(BANDS).map(([k,v])=>[k,v[0]]),band,'band')}<button class="big q" data-filters aria-expanded="${showF}">Filters${nF()?` (${nF()} on)`:''} ${showF?'▴':'▾'}</button>${showF?filt():''}
+ <div class="ver"><b style="font-size:19px">Build me a parlay</b><div class="step" style="background:#26262b"><button data-w="-1" aria-label="Fewer legs">−</button><label><input id="wn" type="number" inputmode="numeric" min="1" value="${want}" aria-label="Number of legs"> <span>leg${want==1?'':'s'}</span></label><button data-w="1" aria-label="More legs">+</button></div><p class="m" id="wm" style="margin-top:8px">${wantMsg(L)}</p><button class="big" data-build ${mx?'':'disabled'}>Build it</button></div>
  <h2>Most likely to hit ${day}</h2><p class="m">${pct(BANDS[band][1])} to ${pct(Math.min(.93,BANDS[band][2]))} chance by the stats. Only worth betting if your book pays better than the fair odds.</p>
  ${defOK?'':'<p class="flag">! Defense numbers didn’t load, so matchups aren’t counted right now.</p>'}${hurtOK?'':'<p class="flag">! The injury list didn’t load. Check who’s playing first.</p>'}${missed?`<p class="flag">! ${missed} players didn’t load.</p>`:''}
- <button class="big" data-build>Build me a 3-leg parlay</button>
  ${L.slice(0,more?200:25).map(row).join('')||'<p class="empty">Nothing in this range. Try another one above.</p>'}${L.length>25&&!more?`<button class="big q" data-more>Show all ${L.length}</button>`:''}`}
 const ICON={good:'<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="17" fill="#f6f6f8"/><path d="M10 18.5l5.5 5.5L26 13" fill="none" stroke="#000" stroke-width="4"/></svg>',bad:'<svg viewBox="0 0 36 36"><rect x="1" y="1" width="34" height="34" rx="6" fill="none" stroke="#f6f6f8" stroke-width="2"/><path d="M11 11l14 14M25 11L11 25" stroke="#f6f6f8" stroke-width="4"/></svg>',close:'<svg viewBox="0 0 36 36"><path d="M18 2l17 31H1z" fill="#ffd23f"/><path d="M18 12v11M18 26v4" stroke="#000" stroke-width="4"/></svg>'};
-const oneIn=p=>p>=.5?`Hits about ${Math.round(p*10)} times out of 10.`:`Hits about 1 time in ${Math.round(1/p)}.`;
+const oneIn=p=>p<1e-6?'Hits less than 1 time in a million.':p>=.5?`Hits about ${Math.round(p*10)} times out of 10.`:`Hits about 1 time in ${(p>.1?Math.round(1/p):+(1/p).toPrecision(2)).toLocaleString('en-US')}.`;
 function judge(){const o=parlay(legs),n=legs.length,w=o.ps.indexOf(Math.min(...o.ps)),out=legs.find(l=>isOut(l.pid)),od=parseFloat(odds.replace(/[^\d.+-]/g,'')),v=verdict(o.p,od,n);let head,ic,why=[];
  if(out){head='Bad idea';ic='bad';why.push(`${out.name} is listed as out.`)}
  else if(!v){head='Enter the odds for a verdict';ic='close';why.push(`Fair odds for this are about ${toAm(o.p)}. It needs to pay better than that.`)}
  else{head={good:'Good idea at this price',check:'Looks good, but check the news first',close:'Too close to call',bad:'Bad idea at this price'}[v.v];ic=v.v=='check'?'close':v.v;
-  why.push(`At these odds it has to hit ${(v.be*100).toFixed(1)}% of the time to break even. The stats say ${(o.p*100).toFixed(1)}%.`);
+  why.push(`At these odds it has to hit ${p1(v.be)} of the time to break even. The stats say ${p1(o.p)}.`);
   const d=Math.abs(v.ev*10).toFixed(2);why.push(v.ev<0?`On $10 bets like this, you’d lose about $${d} each on average.`:`If the stats are right, $10 bets like this make about $${d} each on average.`);
   if(v.v=='close')why.push('The edge is smaller than the likely error in the estimate.');if(v.r>1.5)why.push('The odds are far better than the stats say they should be. Books rarely miss by that much, so look for an injury or lineup change.')}
- if(n>1)why.push(`Weakest leg: ${legs[w].name}, ${what(legs[w])} (${pct(o.ps[w])}).${n>2?` Without it, the chance is ${pct(parlay(legs.filter((_,i)=>i!=w)).p)}.`:''}`);
+ if(n>1)why.push(`Weakest leg: ${legs[w].name}, ${what(legs[w])} (${pct(o.ps[w])}).${n>2?` Without it, the chance is ${p1(parlay(legs.filter((_,i)=>i!=w)).p)}.`:''}`);
  if(n>=5)why.push(`${n} legs is a lot. Small errors in each estimate add up.`);
- if(Math.abs(o.p/o.raw-1)>.02)why.push(`Some legs are teammates or the same player, which moves the chance ${o.p>o.raw?'up':'down'} from ${(o.raw*100).toFixed(1)}%.`);
- return`<div class="ver" aria-live="polite"><div class="v">${ICON[ic]}<span>${head}</span></div><div class="duo"><div><div class="n">${o.p<.1?(o.p*100).toFixed(1)+'%':pct(o.p)}</div><span class="m">chance all ${n>1?n+' legs hit':'of it hits'}</span></div><div><div class="n">${toAm(o.p)}</div><span class="m">fair odds</span></div></div><p style="margin-top:12px">${oneIn(o.p)}</p><ul>${why.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`}
+ if(Math.abs(o.p/o.raw-1)>.02)why.push(`Some legs are teammates or the same player, which moves the chance ${o.p>o.raw?'up':'down'} from ${p1(o.raw)}.`);
+ return`<div class="ver" aria-live="polite"><div class="v">${ICON[ic]}<span>${head}</span></div><div class="duo"><div><div class="n">${o.p>=.1?pct(o.p):o.p>=.001?(o.p*100).toFixed(1)+'%':'<0.1%'}</div><span class="m">chance all ${n>1?n+' legs hit':'of it hits'}</span></div><div><div class="n">${toAm(o.p)}</div><span class="m">fair odds</span></div></div><p style="margin-top:12px">${oneIn(o.p)}</p><ul>${why.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`}
 function par(){if(!legs.length)return'<p class="empty">No legs yet. Tap + on a pick, or look up a player and set the line your sportsbook has.</p><button class="big" data-tab="board">Find picks</button>';
- return`${legs.map(row).join('')}<label class="f"><span>What odds does your sportsbook give the whole parlay?</span><input class="box" id="od" inputmode="text" placeholder="Like +450 or -120" value="${esc(odds)}" autocomplete="off"></label><div id="jd">${judge()}</div><button class="big q" data-clear>Clear parlay</button><p class="m" style="margin-top:16px">Estimates from past stats, not a promise. Only bet what you’re fine losing. Help: 1-800-GAMBLER.</p>`}
+ return`<div class="two"><button class="big q" data-shuf>New random picks</button><button class="big q" data-drop ${legs.length>1?'':'disabled'}>Drop weakest leg</button></div><label class="f"><span>What odds does your sportsbook give the whole parlay?</span><input class="box" id="od" inputmode="text" placeholder="Like +450 or -120" value="${esc(odds)}" autocomplete="off"></label><div id="jd">${judge()}</div><h2>Your ${legs.length} leg${legs.length==1?'':'s'}</h2>${legs.map(row).join('')}<button class="big q" data-clear>Clear parlay</button><p class="m" style="margin-top:16px">Estimates from past stats, not a promise. Only bet what you’re fine losing. Help: 1-800-GAMBLER.</p>`}
 function detail(){const l=view,p=pLeg(l),g=l.games.slice(0,15).reverse(),mx=Math.max(l.k*1.25,...g.map(x=>val(x,l.s)),1),f=def[l.opp]?.[l.s],nm=(gameOf(l.team)||{}),on=l.home?nm.a?.n:nm.h?.n,sp=(t,F)=>{const z=l.games.filter(F);return z.length?`<tr><td>${t}</td><td>${(z.reduce((a,x)=>a+val(x,l.s),0)/z.length).toFixed(1)}</td><td>${z.filter(x=>legHit(l,x)).length} of ${z.length}</td></tr>`:''};
  const m=chance(l.games,l.s,l.k,l.adj).m;
  return`<button data-back style="padding:8px 0">‹ Back</button><h2 style="font-size:26px;margin-top:4px">${esc(l.name)}</h2><p class="m">${esc(l.ab)} ${l.home?'vs':'at'} ${esc(l.oab)}</p>${flagH(l)}
@@ -148,7 +174,7 @@ function detail(){const l=view,p=pLeg(l),g=l.games.slice(0,15).reverse(),mx=Math
  <h2>Why</h2><p>Projected for about ${m.toFixed(1)} ${STATS[l.s][0]}.${f?` ${esc(on||l.oab)} ${Math.abs(f-1)<.015?'give up about an average amount.':`give up ${Math.round(Math.abs(f-1)*100)}% ${f>1?'more':'less'} than an average team.`}`:''}</p>
  <table><tr><th></th><th>Average</th><th>Hit</th></tr>${sp('Last 5',(x)=>l.games.indexOf(x)<5)}${sp('Last 10',x=>l.games.indexOf(x)<10)}${sp('Season',()=>1)}${sp('Home',x=>x.h)}${sp('Away',x=>!x.h)}${sp('vs '+esc(l.oab),x=>x.o==l.opp)}</table>`}
 // Replay the season: predict each game using only the games before it, then see what happened.
-function backtest(){const B=Object.fromEntries(Object.keys(BANDS).map(k=>[k,{n:0,h:0,e:0}]));for(const gs of Object.values(logs))for(let i=0;i+10<gs.length;i++){const past=gs.slice(i+1);for(const s of['pts','reb','ast','tpm','pra']){const ks=[...STATS[s][1]].reverse().map(k=>[k,chance(past,s,k).p]);for(const b in BANDS){const f=ks.find(([,p])=>p>=BANDS[b][1]&&p<BANDS[b][2]);if(f){B[b].n++;B[b].e+=f[1];B[b].h+=val(gs[i],s)>=f[0]}}}}return B}
+function backtest(){const B=Object.fromEntries(Object.keys(BANDS).map(k=>[k,{n:0,h:0,e:0}]));for(const gs of Object.values(logs))for(let i=0;i+10<gs.length;i++){const past=gs.slice(i+1);for(const s of Object.keys(STATS)){const ks=[...STATS[s][1]].reverse().map(k=>[k,chance(past,s,k).p]);for(const b in BANDS){const f=ks.find(([,p])=>p>=BANDS[b][1]&&p<BANDS[b][2]);if(f){B[b].n++;B[b].e+=f[1];B[b].h+=val(gs[i],s)>=f[0]}}}}return B}
 function acc(){memo??=backtest();const r=Object.entries(memo).filter(([,b])=>b.n);return`<h2>Can you trust the percentages?</h2><p>This replays the season for every player loaded today. It guesses each game using only the games before it, then checks what really happened.</p>${r.length?`<table style="margin-top:14px"><tr><th>Range</th><th>App said</th><th>Really hit</th><th>Picks</th></tr>${r.map(([k,b])=>`<tr><td>${BANDS[k][0]}</td><td>${(b.e/b.n*100).toFixed(1)}%</td><td>${(b.h/b.n*100).toFixed(1)}%</td><td>${b.n.toLocaleString()}</td></tr>`).join('')}</table><p style="margin-top:14px">The closer the middle two numbers are, the better.</p>`:'<p class="empty">Not enough games loaded to test yet.</p>'}
  <h2>What this doesn’t prove</h2><p>Good percentages alone don’t make money. You also need odds that pay more than they should, and sportsbooks are good at setting them. The replay also leaves out the defense adjustment.</p>
  <h2>What counts</h2><p>Recent games more than old ones, how steady the player is, tonight’s defense, and how often same-team legs hit together. It can’t see late lineup changes, minutes limits or trades.</p>`}
@@ -158,18 +184,25 @@ async function find(){const el=$('res');if(!el)return;const s=q.trim().toLowerCa
  if(!L.length){try{const j=await grab(`${W}search?query=${encodeURIComponent(s)}&limit=5&type=player&sport=basketball&league=nba`);L=(j.items||[]).map(i=>({id:String(i.id),name:i.displayName,team:String(i.teamRelationships?.[0]?.core?.id||''),min:0}))}catch{}if(me!=searching)return}
  el.innerHTML=L.map(p=>{const g=gameOf(p.team);return`<div class="r"><button class="go" style="text-align:left;width:100%;border-bottom:1px solid var(--line);min-height:52px" ${g?`data-pl="${p.id}" data-t="${p.team}" data-n="${esc(p.name)}"`:'disabled'}>${esc(p.name)} <span class="m">${g?`${g.a.ab} at ${g.h.ab}`:'no game coming up'}</span></button></div>`}).join('')||'<p class="m" style="padding:12px 0">No player found.</p>'}
 const keep=()=>save('legs',legs.map(({pid,name,team,gid,s,k,under})=>({pid,name,team,gid,s,k,under})));
+const stay=()=>{const y=scrollY,c=[...document.querySelectorAll('.chips')].map(x=>x.scrollLeft);draw();const n=document.querySelectorAll('.chips');if(n.length==c.length)n.forEach((x,i)=>x.scrollLeft=c[i]);scrollTo(0,y)};
 let sy=0;const openV=l=>{sy=scrollY;view=l;draw();scrollTo(0,0)};
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.tab){tab=d.tab;view=null;draw();scrollTo(0,0)}else if('retry'in d)boot();else if('back'in d){view=null;draw();scrollTo(0,sy)}
  else if(d.open)openV(R[d.open]);
  else if(d.add){const l=R[d.add],y=scrollY;if(has(l))legs=legs.filter(x=>!(x.pid==l.pid&&x.s==l.s&&x.k==l.k&&x.under==l.under));else legs=[...legs.filter(x=>!(x.pid==l.pid&&x.s==l.s)),l];odds='';keep();draw();scrollTo(0,y)}
- else if(d.band){band=d.band;save('band',band);more=false;draw()}else if(d.stat){stat=d.stat;more=false;draw()}else if('game'in d){only=d.game;more=false;draw()}else if('more'in d){more=true;const y=scrollY;draw();scrollTo(0,y)}
- else if('build'in d){const used=new Set(),L=[];for(const l of picks()){const k=only?l.pid:l.gid;if(used.has(k)||flags(l).length)continue;used.add(k);L.push(l);if(L.length==3)break}if(L.length){legs=L;odds='';keep();tab='parlay';draw();scrollTo(0,0)}}
+ else if(d.band){band=d.band;save('band',band);more=false;stay()}
+ else if('filters'in d){showF=!showF;stay()}else if('freset'in d){F={...F0,stats:[],games:[]};setF();stay()}
+ else if('fstats'in d||'fgames'in d){const k='fstats'in d?'stats':'games',v=d['f'+k];F[k]=!v?[]:F[k].includes(v)?F[k].filter(x=>x!=v):[...F[k],v];setF();stay()}
+ else if('fside'in d){F.side=d.fside;setF();stay()}else if('fhit'in d){F.hit=+d.fhit;setF();stay()}else if('fwhere'in d){F.where=d.fwhere;setF();stay()}else if('fper'in d){F.per=d.fper;setF();stay()}else if('fon'in d){F[d.fon]=!F[d.fon];setF();stay()}
+ else if('more'in d){more=true;stay()}
+ else if(d.w){want=Math.max(1,want+ +d.w);save('want',want);stay()}
+ else if('build'in d||'shuf'in d){if('shuf'in d)want=Math.max(1,legs.length);const L=build('shuf'in d);if(L.length){legs=L;odds='';keep();tab='parlay';draw();scrollTo(0,0)}}
+ else if('drop'in d){const o=legs.map(pLeg),w=o.indexOf(Math.min(...o));legs=legs.filter((_,i)=>i!=w);odds='';keep();stay()}
  else if('clear'in d){legs=[];odds='';keep();draw()}
  else if(d.pl){b.disabled=true;try{const gs=await log(d.pl);const av=gs.slice(0,10).reduce((a,x)=>a+x.pts,0)/Math.min(10,gs.length||1),l=leg({id:d.pl,name:d.n,team:d.t},'pts',Math.max(1,Math.round(av)));if(l)openV(l);else b.insertAdjacentHTML('beforeend','<span class="m"> not enough games yet</span>')}catch{b.disabled=false;b.insertAdjacentHTML('beforeend','<span class="m"> didn’t load, try again</span>')}}
  else if(d.vs){const l=view,av=l.games.slice(0,10).reduce((a,x)=>a+val(x,d.vs),0)/Math.min(10,l.games.length);view={...l,s:d.vs,k:Math.max(1,Math.round(av)),adj:adjFor(l.games,d.vs,l.opp)};delete view.p;draw()}
  else if(d.ou){view={...view,under:d.ou=='u'};delete view.p;draw()}
  else if(d.k){view={...view,k:Math.max(1,view.k+ +d.k)};delete view.p;const y=scrollY;draw();scrollTo(0,y)}});
-document.addEventListener('input',e=>{if(e.target.id=='q'){q=e.target.value;clearTimeout(window.ft);window.ft=setTimeout(find,250)}else if(e.target.id=='od'){odds=e.target.value;$('jd').innerHTML=judge()}});
+document.addEventListener('input',e=>{if(e.target.id=='q'){q=e.target.value;clearTimeout(window.ft);window.ft=setTimeout(find,250)}else if(e.target.id=='wn'){const n=parseInt(e.target.value);if(n>0){want=n;save('want',want);$('wm').textContent=wantMsg()}}else if(e.target.id=='od'){odds=e.target.value;$('jd').innerHTML=judge()}});
 boot();
 </script></body></html>
