@@ -165,11 +165,12 @@ const nF=()=>(F.stats.length>0)+(F.side!='o')+(F.hit>0)+(F.where!='')+F.match+F.
 const prob=(b,k)=>curve[b.pid+'|'+b.s+'|'+k]??=pLeg({...b,k,under:false});
 // Best real price for a leg: {bk, price}
 const priceOf=l=>{let x=null;const m=IX[l.sp]?.get([nm(l.name),l.s,+l.under].join('|'))?.get(l.k);for(const bk in m||{}){const d=toDec(m[bk][0]);if(d&&(!x||d>toDec(x.price)))x={bk,price:m[bk][0]}}return x};
-function picks(){const out=[],[,lo,hi]=BANDS[band],value=band=='value';for(const p of players){const g=gameOf(p.team);if(p.sp!=sport||!g||new Date(g.t)<Date.now()||!logs[p.id]||isOut(p.id)||!p.main||F.games.length&&!F.games.includes(g.id))continue;
+function picks(bk){const out=[],[,lo,hi]=BANDS[band],value=band=='value';for(const p of players){const g=gameOf(p.team);if(p.sp!=sport||!g||new Date(g.t)<Date.now()||!logs[p.id]||isOut(p.id)||!p.main||F.games.length&&!F.games.includes(g.id))continue;
  for(const s of keysOf(sport)){if(F.stats.length&&!F.stats.includes(s)||avg(logs[p.id],s)<STATS[s].min)continue;const b=leg(p,s,1);if(!b||F.where&&(F.where=='h')!=b.home)continue;const good=fac(b.opp,s);
   for(const under of[false,true]){if(F.side==(under?'o':'u'))continue;const book=IX[sport]?.get([nm(p.name),s,+under].join('|'));if(value&&!book)continue;
    // Real sportsbook lines when we have them, everyday lines when we don't.
-   const ks=book?[...book.keys()]:STATS[s][1];let best=null;
+   // Skip prices under about -830: they pay next to nothing.
+   const ks=book?[...book].filter(([,m])=>(bk?[m[bk]]:Object.values(m)).some(x=>x&&toDec(x[0])>=1.12)).map(x=>x[0]):bk?[]:STATS[s][1];let best=null;
    for(const k of ks){const c=under?1-prob(b,k):prob(b,k);if(c<lo||c>=hi)continue;const l={...b,k,under,p:c};
     if(value){const x=priceOf(l);if(!x)continue;l.ev=c*toDec(x.price)-1;if(l.ev<.03||l.ev>.3)continue;if(!best||l.ev>best.ev)best=l}
     // the hardest line that still lands in this range
@@ -191,7 +192,9 @@ function goBig(target,sports){let win=null;for(const bk in BOOK){const G=new Map
  return win}
 // How many legs can really be used at once with the "no repeats" choice.
 function pool(L){const seen=new Set();return L.filter(l=>{const k=F.per=='game'?l.gid:F.per=='player'?l.pid:l.pid+l.s;if(seen.has(k))return false;seen.add(k);return true})}
-function build(shuffle){let L=picks();if(shuffle)L=L.map(l=>[l,Math.random()]).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);return pool(L).slice(0,want).sort((a,b)=>b.p-a.p)}
+// Every leg comes from the same book when possible, so the parlay has a real price and can be sent.
+function build(shuffle){const make=bk=>{let L=picks(bk);if(shuffle)L=L.map(l=>[l,Math.random()]).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);return pool(L).slice(0,want).sort((a,b)=>b.p-a.p)};if(!IX[sport])return make();
+ const T=Object.keys(BOOK).map(bk=>{const L=make(bk);let e=0;for(const l of L)e+=Math.log(l.p*toDec(IX[l.sp].get([nm(l.name),l.s,+l.under].join('|')).get(l.k)[bk][0]));return{L,e}}).sort((a,b)=>b.L.length-a.L.length||b.e-a.e)[0];const all=make();return T.L.length>=Math.min(want,all.length)?T.L:all}
 const what=l=>l.s=='td'&&l.k==1?(l.under?'No touchdown':'Scores a touchdown'):l.under?`Under ${l.k-.5} ${STATS[l.s][0]}`:`${l.k}+ ${STATS[l.s][0]}`;
 const pct=p=>Math.round(p*100)+'%';
 const last=(l,n)=>{const g=l.games.slice(0,n);return[g.filter(x=>legHit(l,x)).length,g.length]};
@@ -218,7 +221,7 @@ function filt(){const t=x=>`<p class="ft">${x}</p>`;return`<div class="filt">${t
  ${t('Home or away')}${chips([['','Any'],['h','Home'],['a','Away']],F.where,'fwhere')}
  ${t('Only show')}${multi([['match','Good matchups'],['noflag','No warnings']],['match','noflag'].filter(k=>F[k]),'fon')}
  ${nF()?'<button class="big q" data-freset>Clear filters</button>':''}</div>`}
-function wantMsg(L=picks()){const P=pool(L);if(!P.length)return'No picks match. Change the range or your filters.';if(want>P.length)return`Only ${P.length} pick${P.length==1?'':'s'} fit right now, so you’d get ${P.length}. Loosen the filters for more.`;const p=parlay(P.slice(0,want)).p;return`The best ${want} would hit about ${chanceTxt(p)}. Up to ${P.length} fit right now.`}
+function wantMsg(L=picks()){const P=pool(L),B=build();if(!P.length)return'No picks match. Change the range or your filters.';if(want>P.length)return`Only ${P.length} pick${P.length==1?'':'s'} fit right now, so you’d get ${P.length}. Loosen the filters for more.`;const p=parlay(B).p;return`The best ${want} would hit about ${chanceTxt(p)}. Up to ${P.length} fit right now.`}
 const p1=p=>p>=.1?(p*100).toFixed(1)+'%':p>=.001?(p*100).toFixed(2)+'%':'under 0.1%';
 const chanceTxt=p=>p<1e-6?'less than 1 time in a million':p>=.1?pct(p)+' of the time':`1 time in ${(+(1/p).toPrecision(2)).toLocaleString('en-US')}`;
 let bigBoth=true;
@@ -252,7 +255,7 @@ const asAm=d=>{const a=d>=2?(d-1)*100:-100/(d-1);return(a>0?'+':'')+Math.round(a
 function eff(){const t=toDec(oddsN());if(t)return{d:t};const p=payNow();return p?.d?p:null}
 function judge(){const o=parlay(legs),n=legs.length,w=o.ps.indexOf(Math.min(...o.ps)),out=legs.find(l=>isOut(l.pid)),E=eff(),v=E&&verdict(o.p,+asAm(E.d),n),need=money(10/o.p);let head,ic,line,why=[];
  if(out){head='Bad idea';ic='bad';line=`${out.name} is listed as out.`}
- else if(!v){head='Needs a price';ic='close';line=payNow()?.same?'Two of these are in the same game, so your sportsbook sets the price. Type its odds in below.':'No book has all of these legs right now. Type in the odds you see below.'}
+ else if(!v){head='Needs a price';ic='close';line=payNow()?.same?'Two of these are in the same game, so your sportsbook sets the price. Type its odds in below.':'No single book has all of these legs right now. Remove one, or type in the odds you see.'}
  else{const long=v.v=='check'&&(o.p<.1||n>=5);head=long?'Long shot. Just for fun':{good:'Good idea',check:'Looks good, but check the news',close:'Too close to call',bad:'Bad idea'}[v.v];ic=v.v=='check'?'close':v.v;
   line=long?`The sportsbook’s odds say this hits about 1 time in ${Math.round(E.d).toLocaleString('en-US')}, and it’s usually closer to right than the stats.`:v.v=='bad'?`It should pay at least ${need} to be worth it.`:v.v=='good'?`It pays more than the ${need} it needs to.`:v.v=='close'?`It pays about what it should, ${need}.`:`It only needs to pay ${need}. When a book pays this much more, it often knows something.`;
   why.push(`To break even at this price, it has to hit ${p1(v.be)} of the time. The stats say ${p1(o.p)}.`);if(v.r<=1.5)why.push(v.ev<0?`Bets like this lose about $${Math.abs(v.ev*10).toFixed(2)} for every $10, on average.`:`If the stats are right, bets like this make about $${(v.ev*10).toFixed(2)} for every $10, on average.`)}
