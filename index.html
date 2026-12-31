@@ -71,8 +71,9 @@ function atLeast(k,m,v){if(k<=0)return 1;if(m<=0)return 0;v=Math.max(v,m*1.02);c
 function chance(games,s,k,adj=1){let W=0,W2=0,M=0;const x=games.map(g=>val(g,s)),w=x.map((_,i)=>Math.pow(.5,i/10));
  x.forEach((a,i)=>{W+=w[i];W2+=w[i]*w[i];M+=w[i]*a});const m=M/W;let v=0;x.forEach((a,i)=>v+=w[i]*(a-m)**2);v/=W;const ne=W*W/W2;
  const nb=atLeast(k,m*adj,v*adj*adj+v/ne),h=Math.max(.6,.25*Math.sqrt(v));let e=0;x.forEach((a,i)=>e+=w[i]*phi((a*adj-(k-.5))/h));
- // Picking the best-looking lines always flatters them a little, so pull every estimate slightly toward 50/50.
- return{p:clamp(.5+(.5*nb+.5*(e+3*nb)/(W+3)-.5)*.93,.03,.95),m:m*adj}}
+ // Picking the best-looking lines always flatters them a little, so pull every estimate toward 50/50.
+ // How much comes from replaying the season: NFL results are far less predictable than NBA ones.
+ return{p:clamp(.5+(.5*nb+.5*(e+3*nb)/(W+3)-.5)*(STATS[s].sp=='nfl'?.8:.93),.03,.95),m:m*adj}}
 const pLeg=l=>{const c=chance(l.games,l.s,l.k,l.adj).p;return l.under?clamp(1-c,.02,.95):c};
 const legHit=(l,g)=>(val(g,l.s)>=l.k)!=!!l.under;
 // Legs from the same team tend to rise and fall together, so check how often both really hit in the same games.
@@ -92,7 +93,7 @@ const load=(k,d)=>{try{return JSON.parse(localStorage['bb_'+k])??d}catch{return 
 const grab=async u=>{for(let t=0;;t++){const c=new AbortController(),q=setTimeout(()=>c.abort(),15000);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw Error(r.status);return await r.json()}catch(e){if(t)throw e}finally{clearTimeout(q)}}};
 const ymd=d=>`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
 let games=[],players=[],def={},hurt={},logs={},prog=0,sport=load('sport','nba'),ST={},whenS={},okS={},tab='board',band=load('band','safe'),view=null,want=load('want',3),showF=false,mix=0,legs=[],odds='',q='',more=false,missed={},searching=0;const state=()=>ST[sport]||'load';
-const BANDS={value:['Best value',.3,.93],safe:['Safest',.8,.951],mid:['Middle',.65,.8],long:['Bigger payout',.5,.65]};
+const BANDS={value:['Best value',.4,.93],safe:['Safest',.8,.951],mid:['Middle',.65,.8],long:['Bigger payout',.5,.65]};
 function parseLog(j,sp){const ix=n=>j.names.indexOf(n),M=sp=='nba'?{min:'minutes',pts:'points',reb:'totalRebounds',ast:'assists',stl:'steals',blk:'blocks',tpm:'threePointFieldGoalsMade-threePointFieldGoalsAttempted'}:{pyd:'passingYards',ptd:'passingTouchdowns',cmp:'completions',patt:'passingAttempts',ryd:'rushingYards',ratt:'rushingAttempts',rtd:'rushingTouchdowns',rec:'receptions',cyd:'receivingYards',ctd:'receivingTouchdowns'},I=Object.entries(M).map(([k,n])=>[k,ix(n)]);const out=[];
  for(const t of j.seasonTypes||[]){if(/preseason/i.test(t.displayName))continue;for(const c of t.categories||[]){if(c.type&&c.type!='event')continue;for(const e of c.events||[]){const v=j.events?.[e.eventId];if(!v||v.team?.isAllStar)continue;const g={id:String(e.eventId),d:v.gameDate,o:pre(sp,v.opponent?.id||''),ab:v.opponent?.abbreviation||'',h:v.atVs!='@'};for(const[k,i]of I)g[k]=i<0?0:parseFloat(e.stats[i])||0;if(sp=='nba'&&!g.min)continue;out.push(g)}}}
  return out.sort((a,b)=>b.d<a.d?-1:1)}
@@ -147,7 +148,7 @@ function picks(){const out=[],[,lo,hi]=BANDS[band],value=band=='value';for(const
    // Real sportsbook lines when we have them, everyday lines when we don't.
    const ks=book?[...book.keys()]:STATS[s][1];let best=null;
    for(const k of ks){const c=under?1-prob(b,k):prob(b,k);if(c<lo||c>=hi)continue;const l={...b,k,under,p:c};
-    if(value){const x=priceOf(l);if(!x)continue;l.ev=c*toDec(x.price)-1;if(l.ev<.03||l.ev>.5)continue;if(!best||l.ev>best.ev)best=l}
+    if(value){const x=priceOf(l);if(!x)continue;l.ev=c*toDec(x.price)-1;if(l.ev<.03||l.ev>.3)continue;if(!best||l.ev>best.ev)best=l}
     // the hardest line that still lands in this range
     else if(!best||c<best.p)best=l}
    if(!best||F.match&&(under?good>=.97:good<=1.03))continue;if(F.hit){const[a,n]=last(best,10);if(n<Math.min(10,SP[sport].min+2)||a/n<F.hit/10)continue}if(F.noflag&&flags(best).length)continue;out.push(best)}}}
@@ -158,7 +159,7 @@ const BIG=[[11,'$100'],[51,'$500'],[101,'$1,000'],[501,'$5,000'],[1001,'$10,000'
 function goBig(target,sports){let win=null;for(const bk in BOOK){const G=new Map();
   for(const p of players){const g=gameOf(p.team);if(!g||!sports.includes(p.sp)||!p.main||!logs[p.id]||isOut(p.id)||new Date(g.t)<Date.now())continue;
    for(const s of keysOf(p.sp)){if(avg(logs[p.id],s)<STATS[s].min)continue;let b=null;for(const under of[false,true]){const m=IX[p.sp]?.get([nm(p.name),s,+under].join('|'));if(!m)continue;b??=leg(p,s,1);if(!b)break;
-     for(const[k,v]of m){const d=v[bk]&&toDec(v[bk][0]);if(!d||d<1.15||d>15)continue;const c=under?1-prob(b,k):prob(b,k),x=c*d;if(c<.08||x<.9||x>1.6)continue;const q=.5*c+.5/d;if(!G.has(g.id))G.set(g.id,[]);G.get(g.id).push({l:{...b,k,under},d,q})}}}}
+     for(const[k,v]of m){const d=v[bk]&&toDec(v[bk][0]);if(!d||d<1.15||d>15)continue;const c=under?1-prob(b,k):prob(b,k),x=c*d;if(c<.08||x<.9||x>1.35)continue;const q=.5*c+.5/d;if(!G.has(g.id))G.set(g.id,[]);G.get(g.id).push({l:{...b,k,under},d,q})}}}}
   // Best mix: fill up to the target payout while keeping as much chance as possible.
   const N=70,T=Math.log(target),bin=d=>Math.floor(Math.log(d)/T*N),groups=[...G.values()].map(a=>{const best=new Map();for(const c of a){const w=Math.min(N,bin(c.d));if(!w)continue;const o=best.get(w);if(!o||c.q>o.q)best.set(w,c)}return[...best]});
   let A=Array.from({length:13},()=>Array(N+1).fill(null));A[0][0]={v:0,pr:null,c:null};
