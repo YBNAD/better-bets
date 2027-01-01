@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UTZwIpL/mxZr7ut1kTMGXKMcytlqiPiriiodqyKCt7w='; style-src 'unsafe-inline'; font-src 'self'; manifest-src 'self'; img-src 'self' https://a.espncdn.com; connect-src https://site.api.espn.com https://site.web.api.espn.com https://xanxwbfxiujutuxdjaug.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/K1mhP/X8WLKeUHvWtDBu0OHW4OHXMaGUoqMK346qDI='; style-src 'unsafe-inline'; font-src 'self'; manifest-src 'self'; img-src 'self' https://a.espncdn.com; connect-src https://site.api.espn.com https://site.web.api.espn.com https://xanxwbfxiujutuxdjaug.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Better Bets</title><meta name="robots" content="noindex"><meta name="theme-color" content="#000000">
@@ -370,9 +370,11 @@ async function pl(path){let x;try{x=await fetch(RELAY+path)}catch{throw Error('C
  if(x.status==429)throw Error('You’ve hit PropLine’s free limit. Wait a minute and try again. If it still fails, it resets tonight.');const j=await x.json().catch(()=>({}));if(!x.ok)throw Error(x.status==422?'The sportsbook can’t load these picks together. Try taking one out.':'PropLine had a problem ('+x.status+'). Try again in a minute.');return j}
 const nm=n=>String(n).replace(/\s*\(.*?\)/g,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,'').trim().replace(/ (jr|sr|ii|iii|iv)$/,'').replace(/ /g,'');
 async function getLines(sp){const L=lines[sp];if(L&&Date.now()-L.at<(games.some(g=>g.sp==sp&&started(g)&&shown(g))?6e4:18e4))return L.d;const d=await pl('lines?sport='+sp),X=new Map(),T=games.filter(g=>g.sp==sp).map(g=>+new Date(g.t));if(!Array.isArray(d))throw Error('No lines came back.');
+ // When a game gets moved, the sportsbook feed can keep the old time, so go by the team names.
+ const same=(t,n)=>{const x=nm(n||'');return!!x&&(x==nm(t.dn)||x==nm(t.loc)||x==nm(t.n)||!!t.nk&&sp!='cfb'&&x.endsWith(nm(t.nk)))};
+ for(const e of d){const g=games.find(g=>g.sp==sp&&Math.abs(new Date(e.t)-new Date(g.t))<30*36e5&&(same(g.h,e.h)&&same(g.a,e.a)||same(g.h,e.a)&&same(g.a,e.h)));if(g)e.t=g.t}
  for(const e of d){if(!T.some(t=>Math.abs(t-new Date(e.t))<6*36e5))continue;for(const bk in BOOK)for(const[p,m,k,u,price]of e.b[bk]||[]){if(!SK[m])continue;const key=[nm(p),SK[m],u].join('|');let M=X.get(key);if(!M)X.set(key,M=new Map());let o=M.get(k);if(!o)M.set(k,o={});if(!o[bk]||toDec(price)>toDec(o[bk][0]))o[bk]=[price]}}
  // Team odds: match each game by time and team names.
- const same=(t,n)=>{const x=nm(n||'');return!!x&&(x==nm(t.dn)||x==nm(t.loc)||x==nm(t.n)||!!t.nk&&sp!='cfb'&&x.endsWith(nm(t.nk)))};
  for(const g of games.filter(g=>g.sp==sp)){const C=d.filter(e=>Math.abs(new Date(e.t)-new Date(g.t))<6*36e5),ok=(e,a,b)=>same(a,e.h)&&same(b,e.a),one=C.filter(e=>[g.h,g.a].some(t=>same(t,e.h)||same(t,e.a))),e=C.find(e=>ok(e,g.h,g.a)||ok(e,g.a,g.h))||(one.length==1?one[0]:null);if(!e)continue;
   const flip=same(g.a,e.h)||same(g.h,e.a);for(const bk in BOOK)for(const[p,m,,,price,id]of e.b[bk]||[]){if(m!='h2h'||!toDec(price))continue;const key='T'+((p=='home')!=flip?g.h:g.a).id+'|ml|0';let M=X.get(key);if(!M)X.set(key,M=new Map([[1,{}]]));M.get(1)[bk]=[price,id]}}
  lines[sp]={at:Date.now(),d};if(X.size)IX[sp]=X;else delete IX[sp];return d}
