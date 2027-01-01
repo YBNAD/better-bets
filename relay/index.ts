@@ -7,7 +7,8 @@ const PICK: Record<string, { keys: string[]; markets: string }> = {
   nfl: { keys: ["football_nfl", "americanfootball_nfl"], markets: "player_pass_yds,player_pass_tds,player_pass_completions,player_pass_attempts,player_rush_yds,player_rush_attempts,player_receptions,player_reception_yds,player_rush_reception_yds,player_anytime_td" },
   cfb: { keys: ["football_ncaaf", "americanfootball_ncaaf"], markets: "player_pass_yds,player_pass_tds,player_pass_completions,player_pass_attempts,player_rush_yds,player_rush_attempts,player_receptions,player_reception_yds,player_rush_reception_yds,player_anytime_td" },
 };
-const linesPath = (key: string, markets: string) => `sports/${key}/odds?markets=${markets}&bookmakers=fanduel,draftkings&includeBookIds=true`;
+// h2h is the team to win (moneyline).
+const linesPath = (key: string, markets: string) => `sports/${key}/odds?markets=h2h,${markets}&bookmakers=fanduel,draftkings&includeBookIds=true`;
 // One phone or computer can ask 40 times a minute, far more than the app needs.
 const LIMIT = 40, seen = new Map<string, { at: number; n: number }>();
 function tooMany(who: string) {
@@ -22,6 +23,7 @@ function tooMany(who: string) {
 const cache = new Map<string, { at: number; status: number; body: string }>();
 
 // Keep only what the app needs: about 6 MB becomes a few hundred KB.
+// Team rows use "home" or "away" as the player, and h and a are the team names.
 // Row: [player, market, line (10 means 10+, or over/under 9.5), under 0/1, price, id]
 // deno-lint-ignore no-explicit-any
 function trim(body: string) {
@@ -29,11 +31,20 @@ function trim(body: string) {
   // deno-lint-ignore no-explicit-any
   return JSON.stringify((Array.isArray(j) ? j : []).map((e: any) => ({
     t: e.commence_time,
+    h: e.home_team,
+    a: e.away_team,
     // deno-lint-ignore no-explicit-any
     b: Object.fromEntries((e.bookmakers ?? []).map((b: any) => {
       const rows = [];
       for (const m of b.markets ?? []) {
         if (m.period || m.suspended_at) continue;
+        if (m.key === "h2h") {
+          for (const o of m.outcomes ?? []) {
+            const side = o.side ?? (o.name === e.home_team ? "home" : o.name === e.away_team ? "away" : "");
+            if (side === "home" || side === "away") rows.push([side, "h2h", 1, 0, o.price, o.book_outcome_id ? o.outcome_id ?? null : null]);
+          }
+          continue;
+        }
         for (const o of m.outcomes ?? []) {
           const plus = /^(\d+)\+/.exec(o.name ?? ""), under = /^under$/i.test(o.name ?? "");
           const k = plus ? +plus[1] : (under || /^over$/i.test(o.name ?? "")) && o.point > 0 && o.point % 1 === 0.5 ? o.point + 0.5 : 0;
