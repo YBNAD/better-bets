@@ -144,7 +144,8 @@ function parseDef(j,sp){const out={},pick=(t,d)=>t.categories.find(c=>c.displayN
   else{const n=q('General')?.[0],p=q('Passing'),u=q('Rushing'),c=q('Receiving');if(!n||!p||!u||!c)continue;r=sp=='cfb'?{pyd:p[3],ptd:p[11]/n,cmp:p[6]/n,patt:p[7]/n,ryd:u[0],ratt:u[4]/n,rec:c[0]/n,cyd:c[2],td:(p[11]+u[8])/n}:{pyd:p[8],ptd:p[16]/n,cmp:p[6]/n,patt:p[9]/n,ryd:u[1],ratt:u[2]/n,rec:c[0]/n,cyd:c[8],td:(p[16]+u[7])/n};r.rry=r.ryd+r.cyd}out[pre(sp,t.team.id)]=r}
  const all=Object.values(out);if(all.length<20)return{};for(const s of keysOf(sp)){const L=all.reduce((a,r)=>a+r[s],0)/all.length;for(const r of all)r[s]/=L}return out}
 // Only part of a team's defensive numbers is real skill, so count 60% of the difference.
-const fac=(t,s)=>def[t]?clamp(1+(def[t][s]-1)*.6,.88,1.12):1;
+// College teams are much further apart than pro ones, so it can move more.
+const fac=(t,s)=>{if(!def[t])return 1;const c=spOf(t)=='cfb'?.3:.12;return clamp(1+(def[t][s]-1)*.6,1-c,1+c)};
 function adjFor(gs,s,opp){let a=0,b=0;gs.forEach((g,i)=>{const w=Math.pow(.5,i/10);a+=w*fac(g.o,s);b+=w});return fac(opp,s)/(a/b||1)}
 // Teammates who are out leave more shots (and ones who are back take them). Checked on 3,400 player games: it helps points and assists, not rebounds.
 let outF={};
