@@ -1,17 +1,9 @@
 <!DOCTYPE html><meta charset=utf-8><title>test</title><pre id=o>running</pre><script>
-const S='https://site.api.espn.com/apis/site/v2/sports/football/college-football',W='https://site.web.api.espn.com/apis/common/v3/sports/football/college-football';
-const g=async u=>{const r=await fetch(u);if(!r.ok)throw Error(r.status);return r.json()};const out=[];
-const t=async(n,f)=>{try{out.push(n+': '+JSON.stringify(await f()).slice(0,1500))}catch(e){out.push(n+': ERR '+e.message)}o.textContent=out.join('\n\n')+'\nrunning'};
-const ev=j=>[j.week,j.season,(j.events||[]).map(e=>[e.id,e.shortName,e.date,e.status?.type?.state,e.competitions[0].odds?.[0]?.spread,e.competitions[0].competitors.map(c=>c.team.id+c.team.abbreviation)])];
+const W='https://site.web.api.espn.com/apis/common/v3/sports/football/college-football';const out=[];
+const g=async u=>{const r=await fetch(u);if(!r.ok)throw Error(r.status);return r.json()};
+const t=async(n,f)=>{try{out.push(n+': '+JSON.stringify(await f()).slice(0,2500))}catch(e){out.push(n+': ERR '+e.message)}};
 (async()=>{
-await t('board',async()=>ev(await g(S+'/scoreboard')));
-await t('board80',async()=>ev(await g(S+'/scoreboard?groups=80&limit=100')));
-await t('board d',async()=>ev(await g(S+'/scoreboard?groups=80&limit=100&dates=20270101')));
-let a;await t('byathlete',async()=>{a=await g(W+'/statistics/byathlete?limit=250&page=1&isqualified=false&sort=passing.passingYards:desc');return[a.pagination,a.categories.map(c=>[c.name,c.names]),a.athletes[0]]});
-await t('byathlete ty3',async()=>{const b=await g(W+'/statistics/byathlete?limit=3&page=1&isqualified=false&season=2026&seasontype=2&sort=rushing.rushingYards:desc');return[b.pagination,b.athletes.map(x=>[x.athlete.displayName,x.athlete.teamId,x.athlete.teamShortName])]});
-await t('byteam',async()=>{const b=await g(W+'/statistics/byteam?limit=150');return[b.pagination,b.categories.map(c=>[c.name,c.names]),b.teams?.[0]?.categories?.map(c=>[c.name,c.displayName,c.values?.length])]});
-await t('team roster stats',async()=>{const b=await g(S+'/teams/61/roster');return[Object.keys(b),b.athletes?.[0]?.items?.length]});
-await t('gamelog',async()=>{const id=a.athletes[0].athlete.id,b=await g(W+'/athletes/'+id+'/gamelog');return[b.names,b.labels,b.seasonTypes?.map(s=>[s.displayName,s.categories?.map(c=>[c.type,c.events?.length,c.events?.[0]])]),Object.values(b.events||{})[0]]});
-await t('injuries',async()=>{const b=await g(S+'/injuries');return[b.injuries?.length,b.injuries?.[0]?.injuries?.[0]]});
+for(const q of ['','&season=2026&seasontype=2'])await t('team'+q,async()=>{const b=await g(W+'/statistics/byteam?limit=150'+q);const x=b.teams.find(t=>t.team.id=='61')||b.teams[0];return[b.teams.length,x.team.abbreviation,x.categories.map(c=>[c.name,c.displayName,c.values])]});
+for(const k of ['passing.passingYards','rushing.rushingYards','receiving.receivingYards'])await t(k,async()=>{const s=performance.now(),b=await g(W+'/statistics/byathlete?limit=500&page=1&isqualified=false&season=2026&seasontype=2&sort='+k+':desc');const f=(i)=>{const x=b.athletes[i];return[x.athlete.displayName,x.athlete.teamId,x.categories.slice(0,4).map(c=>c.values)]};return[b.athletes.length,performance.now()-s|0,f(0),f(499),b.athletes.filter(a=>['87','2294','61','252','154','251'].includes(a.athlete.teamId)).length]});
 o.textContent=out.join('\n\n')+'\nALL DONE'})()
 </script>
