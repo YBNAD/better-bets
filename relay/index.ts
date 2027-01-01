@@ -8,6 +8,17 @@ const PICK: Record<string, { keys: string[]; markets: string }> = {
   cfb: { keys: ["football_ncaaf", "americanfootball_ncaaf"], markets: "player_pass_yds,player_pass_tds,player_pass_completions,player_pass_attempts,player_rush_yds,player_rush_attempts,player_receptions,player_reception_yds,player_rush_reception_yds,player_anytime_td" },
 };
 const linesPath = (key: string, markets: string) => `sports/${key}/odds?markets=${markets}&bookmakers=fanduel,draftkings&includeBookIds=true`;
+// One phone or computer can ask 40 times a minute, far more than the app needs.
+const LIMIT = 40, seen = new Map<string, { at: number; n: number }>();
+function tooMany(who: string) {
+  const now = Date.now(), s = seen.get(who);
+  if (!s || now - s.at > 60_000) {
+    if (seen.size > 5000) seen.clear();
+    seen.set(who, { at: now, n: 1 });
+    return false;
+  }
+  return ++s.n > LIMIT;
+}
 const cache = new Map<string, { at: number; status: number; body: string }>();
 
 // Keep only what the app needs: about 6 MB becomes a few hundred KB.
@@ -42,11 +53,14 @@ Deno.serve(async (req) => {
     "Access-Control-Allow-Methods": "GET, OPTIONS",
     "Vary": "Origin",
     "Content-Type": "application/json",
+    "X-Content-Type-Options": "nosniff",
   };
   const say = (status: number, error: string) => new Response(JSON.stringify({ error }), { status, headers });
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
   if (req.method !== "GET") return say(405, "get only");
   if (req.headers.get("origin") !== OK_ORIGIN) return say(403, "not allowed");
+
+  if (tooMany(req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "?")) return say(429, "slow down");
 
   const url = new URL(req.url);
   const ids = url.searchParams.get("outcome_ids");

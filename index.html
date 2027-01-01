@@ -1,10 +1,13 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-234UTSqJ3nAsn5HlthyEb7K0ApWTsC4vajMtRV3DPi0='; style-src 'unsafe-inline'; font-src 'self'; manifest-src 'self'; img-src 'self' https://a.espncdn.com; connect-src https://site.api.espn.com https://site.web.api.espn.com https://xanxwbfxiujutuxdjaug.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Better Bets</title><meta name="robots" content="noindex"><meta name="theme-color" content="#000000">
 <link rel="manifest" href="app.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:'Barlow';font-weight:400;font-display:swap;src:url(fonts/barlow-latin-400-normal.woff2) format('woff2')}@font-face{font-family:'Barlow';font-weight:500;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format('woff2')}@font-face{font-family:'Barlow';font-weight:600;font-display:swap;src:url(fonts/barlow-latin-600-normal.woff2) format('woff2')}@font-face{font-family:'Barlow';font-weight:700;font-display:swap;src:url(fonts/barlow-latin-700-normal.woff2) format('woff2')}@font-face{font-family:'Barlow Condensed';font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format('woff2')}@font-face{font-family:'Barlow Condensed';font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format('woff2')}
+
 :root{color-scheme:dark;--bg:#000;--ink:#f6f6f8;--mute:#a4a4ad;--line:#26262b;--soft:#151518;--hi:#ffd23f}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px));overflow-x:clip}
@@ -237,7 +240,7 @@ function flags(l){const f=[],h=hurt[l.pid],g=gameOf(l.team);if(isOut(l.pid))f.pu
 const matchup=l=>{const f=fac(l.opp,l.s);return l.under?f<.97:f>1.03};
 const flagH=l=>(matchup(l)?`<span class="good">${esc(l.oab)} ${l.under?'allow few':'give up a lot of'} ${STATS[l.s][0]=='pts + reb + ast'?'stats':STATS[l.s][0]}</span> `:'')+flags(l).map(f=>`<span class="flag">! ${esc(f)}</span>`).join(' ');
 const teamC=t=>{const g=gameOf(t);return g?(g.h.id==t?g.h:g.a).c:'#26262b'};
-const photo=(id,n,c='',t='')=>`<span class="ph ${c}" style="--c:${teamC(t)}" aria-hidden="true">${esc(n.split(' ').map(x=>x[0]).join('').slice(0,2))}<img src="https://a.espncdn.com/combiner/i?img=/i/headshots/${({cfb:'college-football'})[spOf(id)]||spOf(id)}/players/full/${raw(id)}.png&w=144&h=105" alt="" loading="lazy" onerror="this.remove()"></span>`;
+const photo=(id,n,c='',t='')=>`<span class="ph ${c}" style="--c:${teamC(t)}" aria-hidden="true">${esc(n.split(' ').map(x=>x[0]).join('').slice(0,2))}<img src="https://a.espncdn.com/combiner/i?img=/i/headshots/${({cfb:'college-football'})[spOf(id)]||spOf(id)}/players/full/${raw(id)}.png&w=144&h=105" alt="" loading="lazy"></span>`;
 const tip=t=>new Date(t).toLocaleString('en-US',{...(new Date(t).toDateString()==new Date().toDateString()?{}:{weekday:'short'}),hour:'numeric',minute:'2-digit'});
 const strip=l=>{const[a,b]=last(l,10);return`<span class="l10" aria-hidden="true">${l.games.slice(0,10).reverse().map(g=>`<i class="${legHit(l,g)?'y':''}"></i>`).join('')}</span>${a} of ${b}`};
 const whenT=l=>{const L=nowOf(l);return L?`has ${val(L,l.s)} so far, ${esc(LIVE[l.gid].st)}`:started({t:l.t})?'started':tip(l.t)};
@@ -264,7 +267,7 @@ function bigV(){const ready=Object.keys(IX).filter(sp=>ST[sp]=='ok');return`<div
 async function runBig(t){const want2=bigBoth?SPS:[sport];toast('Finding the best one…');await new Promise(r=>setTimeout(r,60));for(const sp of want2){if(ST[sp]!='ok')await boot(sp);try{await getLines(sp)}catch{}}
  const w=goBig(t,want2);if(!w){toast('Can’t reach that payout with today’s games');return}
  legs=w.L.sort((a,b)=>new Date(a.t)-new Date(b.t));const D=w.d,a=Math.round((D-1)*100);keep();odds='+'+a;go('parlay');sendTo(w.bk)}
-const logo=t=>t.lg?`<img src="${esc(t.lg)}" alt="" loading="lazy" onerror="this.replaceWith('${esc(t.ab)}')">`:esc(t.ab);
+const logo=t=>t.lg?`<img src="${esc(t.lg)}" alt="" loading="lazy" data-ab="${esc(t.ab)}">`:esc(t.ab);
 const liveTxt=g=>{const v=LIVE[g.id];return`Live ${v.a}-${v.h}, ${v.st}`};
 const oneLive=()=>{const g=F.games.length==1&&games.find(g=>g.id==F.games[0]);return g&&started(g)?g:null};
 const liveNote=()=>{const g=oneLive();if(!g)return'';const v=LIVE[g.id];return`<p class="m" style="margin-top:10px">${!v?.box?'Getting the live stats…':v.rem<LATE?'Too little time left in this game for good numbers.':band=='value'?'Worth a look doesn’t work on live games. Pick another button.':'Live game. The % counts what he has so far and the time left. Live odds move fast, so trust the price on your sportsbook.'}</p>`};
@@ -400,6 +403,7 @@ async function find(){const el=$('res');if(!el)return;const s=q.trim().toLowerCa
 const keep=()=>{send=null;save('legs',[...legs.map(({sp,pid,name,team,gid,s,k,under})=>({sp,pid,name,team,gid,s,k,under})),...load('legs',[]).filter(l=>ST[l.sp||'nba']!='ok')])};
 const stay=()=>{const y=scrollY,c=[...document.querySelectorAll('.chips,.gs')].map(x=>x.scrollLeft);draw();const n=document.querySelectorAll('.chips,.gs');if(n.length==c.length)n.forEach((x,i)=>x.scrollLeft=c[i]);scrollTo(0,y)};
 let sy=0;const openV=l=>{sy=scrollY;view=l;push();draw();anim('fwd');scrollTo(0,0)};
+document.addEventListener('error',e=>{const t=e.target;if(t.tagName=='IMG')t.dataset.ab?t.replaceWith(t.dataset.ab):t.remove()},true);
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.sp){if(d.sp==sport)return;sport=d.sp;save('sport',sport);F={...F,stats:[],games:[]};setF();view=null;q='';if(!['board','build','acc'].includes(tab))go('board');if(ST[sport]!='ok')boot();else draw();scrollTo(0,0)}
  else if('help'in d)$('help').showModal();else if('close'in d){$('help').close();save('seen',1)}
