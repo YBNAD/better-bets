@@ -1,4 +1,4 @@
-<!DOCTYPE html><meta charset=utf-8><title>test</title><pre id=o>running</pre><iframe id=f src="index.html" style="width:400px;height:500px"></iframe><script>
+<!DOCTYPE html><meta charset=utf-8><title>test</title><pre id=o>running</pre><iframe id=f src="index.html?t8" style="width:400px;height:500px"></iframe><script>
 const w=()=>document.getElementById('f').contentWindow,zz=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{try{await zz(3000);for(let i=0;i<60;i++){if(w().eval("ST[sport]=='ok'||ST[sport]=='err'"))break;await zz(500)}
 w().eval("window.J="+JSON.stringify(`(async()=>{const o=[];if(ST.cfb!='ok')await boot('cfb');o.push(['st',ST.cfb,games.filter(g=>g.sp=='cfb').map(g=>g.a.ab+'@'+g.h.ab+' '+g.sp2),players.filter(p=>p.sp=='cfb').length,Object.keys(def).filter(k=>k[0]=='c').length,missed.cfb]);
