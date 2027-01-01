@@ -1,9 +1,13 @@
 <!DOCTYPE html><meta charset=utf-8><title>test</title><pre id=o>running</pre><script>
-const W='https://site.web.api.espn.com/apis/common/v3/sports/football/college-football';const out=[];
+const W='https://site.web.api.espn.com/apis/common/v3/sports/football/college-football',S='https://site.api.espn.com/apis/site/v2/sports/football/college-football',C='https://sports.core.api.espn.com/v2/sports/football/leagues/college-football';const out=[];
 const g=async u=>{const r=await fetch(u);if(!r.ok)throw Error(r.status);return r.json()};
-const t=async(n,f)=>{try{out.push(n+': '+JSON.stringify(await f()).slice(0,2500))}catch(e){out.push(n+': ERR '+e.message)}};
+const t=async(n,f,l=1800)=>{try{out.push(n+': '+JSON.stringify(await f()).slice(0,l))}catch(e){out.push(n+': ERR '+e.message)}};
 (async()=>{
-for(const q of ['','&season=2026&seasontype=2'])await t('team'+q,async()=>{const b=await g(W+'/statistics/byteam?limit=150'+q);const x=b.teams.find(t=>t.team.id=='61')||b.teams[0];return[b.teams.length,x.team.abbreviation,x.categories.map(c=>[c.name,c.displayName,c.values])]});
-for(const k of ['passing.passingYards','rushing.rushingYards','receiving.receivingYards'])await t(k,async()=>{const s=performance.now(),b=await g(W+'/statistics/byathlete?limit=500&page=1&isqualified=false&season=2026&seasontype=2&sort='+k+':desc');const f=(i)=>{const x=b.athletes[i];return[x.athlete.displayName,x.athlete.teamId,x.categories.slice(0,4).map(c=>c.values)]};return[b.athletes.length,performance.now()-s|0,f(0),f(499),b.athletes.filter(a=>['87','2294','61','252','154','251'].includes(a.athlete.teamId)).length]});
+await t('by nofilter',async()=>{const b=await g(W+'/statistics/byathlete?limit=300&page=1&isqualified=false&sort=rushing.rushingYards:desc');const x=b.athletes[0];return[b.requestedSeason,b.athletes.slice(0,3).map(x=>[x.athlete.displayName,x.categories.slice(0,3)])]});
+await t('by qualified',async()=>{const b=await g(W+'/statistics/byathlete?limit=300&page=1&isqualified=true&sort=rushing.rushingYards:desc');return[b.pagination.count,b.athletes.slice(0,3).map(x=>[x.athlete.displayName,x.categories.slice(0,3)])]});
+await t('core leaders',async()=>{const b=await g(C+'/seasons/2026/types/2/teams/61/leaders');return b.categories.map(c=>[c.name,c.leaders.length,c.leaders[0].value,c.leaders[0].displayValue,c.leaders[0].athlete.$ref])},2500);
+await t('team stats web',async()=>{const b=await g('https://site.web.api.espn.com/apis/site/v2/sports/football/college-football/teams/61/athletes/statistics?season=2026&seasontype=2');return[Object.keys(b),b.results]},3000);
+await t('summary pre',async()=>{const b=await g(S+'/summary?event=401874342');return[Object.keys(b),b.leaders?.[0],b.boxscore?.players?.length]});
+await t('roster',async()=>{const b=await g(S+'/teams/61/roster');return b.athletes.map(a=>[a.position,a.items.length,a.items.slice(0,2).map(i=>[i.id,i.displayName,i.position?.abbreviation,Object.keys(i)])])});
 o.textContent=out.join('\n\n')+'\nALL DONE'})()
 </script>
