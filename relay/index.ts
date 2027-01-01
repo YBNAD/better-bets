@@ -5,6 +5,7 @@ const OK_ORIGIN = "https://ybnad.github.io";
 const PICK: Record<string, { keys: string[]; markets: string }> = {
   nba: { keys: ["basketball_nba"], markets: "player_points,player_rebounds,player_assists,player_threes,player_points_rebounds_assists,player_steals,player_blocks" },
   nfl: { keys: ["football_nfl", "americanfootball_nfl"], markets: "player_pass_yds,player_pass_tds,player_pass_completions,player_pass_attempts,player_rush_yds,player_rush_attempts,player_receptions,player_reception_yds,player_rush_reception_yds,player_anytime_td" },
+  cfb: { keys: ["football_ncaaf", "americanfootball_ncaaf"], markets: "player_pass_yds,player_pass_tds,player_pass_completions,player_pass_attempts,player_rush_yds,player_rush_attempts,player_receptions,player_reception_yds,player_rush_reception_yds,player_anytime_td" },
 };
 const linesPath = (key: string, markets: string) => `sports/${key}/odds?markets=${markets}&bookmakers=fanduel,draftkings&includeBookIds=true`;
 const cache = new Map<string, { at: number; status: number; body: string }>();

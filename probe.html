@@ -1,13 +1,15 @@
-<!DOCTYPE html><meta charset=utf-8><title>test</title><pre id=o>running</pre><script>
-const W='https://site.web.api.espn.com/apis/common/v3/sports/football/college-football',S='https://site.api.espn.com/apis/site/v2/sports/football/college-football',C='https://sports.core.api.espn.com/v2/sports/football/leagues/college-football';const out=[];
-const g=async u=>{const r=await fetch(u);if(!r.ok)throw Error(r.status);return r.json()};
-const t=async(n,f,l=1800)=>{try{out.push(n+': '+JSON.stringify(await f()).slice(0,l))}catch(e){out.push(n+': ERR '+e.message)}};
-(async()=>{
-await t('by nofilter',async()=>{const b=await g(W+'/statistics/byathlete?limit=300&page=1&isqualified=false&sort=rushing.rushingYards:desc');const x=b.athletes[0];return[b.requestedSeason,b.athletes.slice(0,3).map(x=>[x.athlete.displayName,x.categories.slice(0,3)])]});
-await t('by qualified',async()=>{const b=await g(W+'/statistics/byathlete?limit=300&page=1&isqualified=true&sort=rushing.rushingYards:desc');return[b.pagination.count,b.athletes.slice(0,3).map(x=>[x.athlete.displayName,x.categories.slice(0,3)])]});
-await t('core leaders',async()=>{const b=await g(C+'/seasons/2026/types/2/teams/61/leaders');return b.categories.map(c=>[c.name,c.leaders.length,c.leaders[0].value,c.leaders[0].displayValue,c.leaders[0].athlete.$ref])},2500);
-await t('team stats web',async()=>{const b=await g('https://site.web.api.espn.com/apis/site/v2/sports/football/college-football/teams/61/athletes/statistics?season=2026&seasontype=2');return[Object.keys(b),b.results]},3000);
-await t('summary pre',async()=>{const b=await g(S+'/summary?event=401874342');return[Object.keys(b),b.leaders?.[0],b.boxscore?.players?.length]});
-await t('roster',async()=>{const b=await g(S+'/teams/61/roster');return b.athletes.map(a=>[a.position,a.items.length,a.items.slice(0,2).map(i=>[i.id,i.displayName,i.position?.abbreviation,Object.keys(i)])])});
-o.textContent=out.join('\n\n')+'\nALL DONE'})()
+<!DOCTYPE html><meta charset=utf-8><title>test</title><pre id=o>running</pre><iframe id=f src="index.html" style="width:400px;height:500px"></iframe><script>
+const w=()=>document.getElementById('f').contentWindow,zz=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{try{await zz(3000);for(let i=0;i<60;i++){if(w().eval("ST[sport]=='ok'||ST[sport]=='err'"))break;await zz(500)}
+w().eval("window.J="+JSON.stringify(`(async()=>{const o=[];if(ST.cfb!='ok')await boot('cfb');o.push(['st',ST.cfb,games.filter(g=>g.sp=='cfb').map(g=>g.a.ab+'@'+g.h.ab+' '+g.sp2),players.filter(p=>p.sp=='cfb').length,Object.keys(def).filter(k=>k[0]=='c').length,missed.cfb]);
+sport='cfb';band='safe';F={...F0,stats:[],games:[]};o.push(['picks',picks().slice(0,8).map(l=>l.ab+' '+l.name+' '+what(l)+' '+pct(l.p))]);
+// calibration: leaders of ~100 teams
+const b=await grab(W+'sports/'+SP.cfb.path+'/statistics/byteam?limit=150&season='+SEASON+'&seasontype=2');const T=b.teams.map(t=>t.team.id);const ids=[];let i=0;
+await Promise.all(Array.from({length:8},async()=>{while(i<T.length){const t=T[i++];try{const P=await roster('cfb',[{h:{id:'c'+t},a:{id:'c'+t}}]);ids.push(...P.map(p=>p.id))}catch{}}}));let k=0,bad=0;
+await Promise.all(Array.from({length:10},async()=>{while(k<ids.length){const d=ids[k++];try{if(!logs[d])logs[d]=parseLog(await grab(W+'sports/'+SP.cfb.path+'/athletes/'+raw(d)+'/gamelog'),'cfb')}catch{bad++}}}));o.push(['ids',ids.length,bad]);
+const run=(shr,A)=>{const B={};for(const d of ids){const gs=logs[d];if(!gs)continue;for(let g=0;g+6<gs.length;g++){const half=+gs[g].id%2;const past=gs.slice(g+1);for(const s of keysOf('cfb')){if(avg(past,s)<STATS[s].min)continue;const adj=A?A(past,s,gs[g].o):1;SHR.cfb=shr;const ks=[...STATS[s][1]].reverse().map(x=>[x,chance(past,s,x,adj).p]);for(const n of['safe','mid','long']){const f=ks.find(([,p])=>p>=BANDS[n][1]&&p<BANDS[n][2]);if(f){const z=B[n+half]??=[0,0,0,0];const h=+(val(gs[g],s)>=f[0]);z[0]++;z[1]+=f[1];z[2]+=h;z[3]-=Math.log(h?f[1]:1-f[1])}}}}}return Object.fromEntries(Object.entries(B).sort().map(([n,z])=>[n,z[0]+' said '+(z[1]/z[0]*100).toFixed(1)+' hit '+(z[2]/z[0]*100).toFixed(1)]))};
+for(const q of[1,.8,.7,.6])o.push([q,'plain',run(q)]);o.push(['.8 def',run(.8,adjFor)]);o.push(['.7 def',run(.7,adjFor)]);
+const LL=(mult,cap)=>{let a=0,n=0;const fc=(t,s)=>def[t]?clamp(1+(def[t][s]-1)*mult,1-cap,1+cap):1;for(const d of ids){const gs=logs[d];if(!gs)continue;for(let g=0;g+6<gs.length;g++){const past=gs.slice(g+1);for(const s of keysOf('cfb')){const av=avg(past,s);if(av<STATS[s].min)continue;let x=0,y=0;past.forEach((q,i)=>{const w=Math.pow(.5,i/10);x+=w*fc(q.o,s);y+=w});const ad=fc(gs[g].o,s)/(x/y);for(const k of STATS[s][1])if(k>av*.5&&k<av*1.5){const p=chance(past,s,k,ad).p;a-=Math.log(val(gs[g],s)>=k?p:1-p);n++}}}}return(a/n).toFixed(5)};
+SHR.cfb=.8;o.push(['ll',[[0,0],[.3,.12],[.6,.12],[.6,.2],[.6,.3],[.9,.3],[.9,.4]].map(z=>[z,LL(...z)])]);return JSON.stringify(o,null,1)})()`));
+const res=await w().eval("eval(J)");o.textContent=res+'\nALL DONE'}catch(e){o.textContent='ERR '+e.stack+'\nALL DONE'}})()
 </script>
