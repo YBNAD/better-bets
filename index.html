@@ -141,7 +141,7 @@ const LGof=sp=>{if(LGS[sp])return LGS[sp];let L=load('lg_'+sp,{});if(!(L.v==2&&D
 async function log(id,fresh){if(logs[id]&&!fresh)return logs[id];const sp=spOf(id),L=LGof(sp),K=KS[sp];if(L.d[id]&&!fresh)return logs[id]=L.d[id].map(a=>Object.fromEntries(K.map((k,i)=>[k,a[i]])));const g=parseLog(await grab(`${W}sports/${SP[sp].path}/athletes/${raw(id)}/gamelog`),sp);L.d[id]=g.map(x=>K.map(k=>x[k]));return logs[id]=g}
 function parseDef(j,sp){const out={},pick=(t,d)=>t.categories.find(c=>c.displayName==d)?.values;
  for(const t of j.teams||[]){const q=d=>pick(t,'Opponent '+d);let r;if(sp=='nba'){const o=q('Offensive'),g=q('General'),d=q('Defensive');if(!o||!g||!d)continue;r={pts:o[0],tpm:o[8],ast:o[13],reb:g[1],stl:d[2],blk:d[3]};r.pra=r.pts+r.reb+r.ast}
-  else{const n=q('General')?.[0],p=q('Passing'),u=q('Rushing'),c=q('Receiving');if(!n||!p||!u||!c)continue;r={pyd:p[8],ptd:p[16]/n,cmp:p[6]/n,patt:p[9]/n,ryd:u[1],ratt:u[2]/n,rec:c[0]/n,cyd:c[8],td:(p[16]+u[7])/n};r.rry=r.ryd+r.cyd}out[pre(sp,t.team.id)]=r}
+  else{const n=q('General')?.[0],p=q('Passing'),u=q('Rushing'),c=q('Receiving');if(!n||!p||!u||!c)continue;r=sp=='cfb'?{pyd:p[3],ptd:p[11]/n,cmp:p[6]/n,patt:p[7]/n,ryd:u[0],ratt:u[4]/n,rec:c[0]/n,cyd:c[2],td:(p[11]+u[8])/n}:{pyd:p[8],ptd:p[16]/n,cmp:p[6]/n,patt:p[9]/n,ryd:u[1],ratt:u[2]/n,rec:c[0]/n,cyd:c[8],td:(p[16]+u[7])/n};r.rry=r.ryd+r.cyd}out[pre(sp,t.team.id)]=r}
  const all=Object.values(out);if(all.length<20)return{};for(const s of keysOf(sp)){const L=all.reduce((a,r)=>a+r[s],0)/all.length;for(const r of all)r[s]/=L}return out}
 // Only part of a team's defensive numbers is real skill, so count 60% of the difference.
 const fac=(t,s)=>def[t]?clamp(1+(def[t][s]-1)*.6,.88,1.12):1;
