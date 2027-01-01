@@ -78,7 +78,7 @@ dialog{background:#17171b;color:var(--ink);border:0;border-radius:20px;padding:2
 const st=(n,l,sp,mk,step=1,min=0)=>Object.assign([n,l],{sp,mk,step,min});
 const STATS={pts:st('points',[8,10,12,15,18,20,22,25,28,30,35,40],'nba','player_points'),reb:st('rebounds',[3,4,5,6,7,8,9,10,12,14],'nba','player_rebounds'),ast:st('assists',[2,3,4,5,6,7,8,9,10,12],'nba','player_assists'),tpm:st('threes',[1,2,3,4,5,6],'nba','player_threes'),pra:st('pts + reb + ast',[15,20,25,30,35,40,45,50],'nba','player_points_rebounds_assists'),stl:st('steals',[1,2,3],'nba','player_steals'),blk:st('blocks',[1,2,3],'nba','player_blocks'),
  td:st('touchdowns',[1,2],'nfl','player_anytime_td',1,.12),cyd:st('receiving yards',[15,25,40,50,60,70,80,100],'nfl','player_reception_yds',5,12),rec:st('catches',[2,3,4,5,6,7,8],'nfl','player_receptions',1,1.2),ryd:st('rushing yards',[10,20,30,40,50,60,70,80,100],'nfl','player_rush_yds',5,8),ratt:st('carries',[5,8,10,12,15,18,20],'nfl','player_rush_attempts',1,4),pyd:st('passing yards',[150,175,200,225,250,275,300],'nfl','player_pass_yds',5,100),ptd:st('passing touchdowns',[1,2,3],'nfl','player_pass_tds',1,.5),cmp:st('completions',[15,18,20,22,25,28],'nfl','player_pass_completions',1,10),patt:st('passes thrown',[25,28,30,35,40],'nfl','player_pass_attempts',1,15),rry:st('rush + rec yards',[25,40,50,60,70,80,100,125],'nfl','player_rush_reception_yds',5,25)};
-const SP={nba:{n:'NBA',path:'basketball/nba',q:'sport=basketball&league=nba',min:8,few:15,old:12,blow:11},nfl:{n:'NFL',path:'football/nfl',q:'sport=football&league=nfl',min:6,few:9,old:20,blow:10},cfb:{n:'college football',path:'football/college-football',q:'sport=football&league=college-football',min:6,few:9,old:24,blow:17}};
+const SP={nba:{n:'NBA',path:'basketball/nba',q:'sport=basketball&league=nba',min:8,few:15,old:12,blow:11},nfl:{n:'NFL',path:'football/nfl',q:'sport=football&league=nfl',min:6,few:9,old:20,blow:10},cfb:{n:'college football',path:'football/college-football',q:'sport=football&league=college-football',min:6,few:9,old:40,blow:17}};
 const SPS=Object.keys(SP),fb=sp=>sp!='nba';
 // Football seasons are named for the year they start in.
 const SEASON=(d=>d.getFullYear()-(d.getMonth()<6))(new Date());
@@ -183,7 +183,7 @@ async function start(sp){ST[sp]='load';const old=LGof(sp);if(Date.now()-old.at>2
  for(const l of load('legs',[]).filter(l=>(l.sp||'nba')==sp&&gameOf(l.team)?.id==l.gid)){try{await log(l.pid);const n=leg({id:l.pid,name:l.name,team:l.team},l.s,l.k,l.under);if(n&&!has(n))legs.push(n)}catch{}}
  outF={};upAt[sp]=Date.now();ST[sp]='ok'}catch(e){console.error(e);ST[sp]='err'}if(sp==sport||tab=='parlay')draw();if(ST[sp]=='ok')refresh(sp)}
 // Real lines arrive a moment after the picks. If they fail, everyday lines are used instead.
-async function refresh(sp){settle().catch(()=>{});try{await getLines(sp);lock(sp);if(sp==sport&&tab!='saved'&&!document.activeElement?.matches('input'))stay()}catch(e){okS[sp].lines=e.message}}
+async function refresh(sp){settle().catch(()=>{});try{await getLines(sp);lock(sp);if(sp==sport&&tab!='saved'&&!document.activeElement?.matches('input'))stay()}catch(e){okS[sp].lines=e.message;if(sp==sport&&tab!='saved'&&!view&&!document.activeElement?.matches('input'))stay()}}
 const isOut=id=>/^(out|suspension|injured reserve)/i.test(hurt[id]?.st||'');
 /* ---------- picks ---------- */
 const F0={stats:[],games:[],side:'o',hit:0,where:'',match:false,noflag:false,per:'player'};let F={...F0,...load('filters',{})},memo={},curve={};
@@ -243,7 +243,7 @@ const strip=l=>{const[a,b]=last(l,10);return`<span class="l10" aria-hidden="true
 const whenT=l=>{const L=nowOf(l);return L?`has ${val(L,l.s)} so far, ${esc(LIVE[l.gid].st)}`:started({t:l.t})?'started':tip(l.t)};
 function row(l){const i=reg(l),p=l.p??pLeg(l),on=has(l);return`<div class="row">${photo(l.pid,l.name,'',l.team)}<button class="go" data-open="${i}"><b>${esc(l.name)}</b>${esc(what(l))}<br><span class="m">${strip(l)}<br>${esc(l.ab)} ${l.home?'vs':'at'} ${esc(l.oab)}, ${whenT(l)}</span><br>${flagH(l)}</button><div class="pc">${pct(p)}<small>${px(l,p)}</small></div><button class="add" data-add="${i}" aria-pressed="${on}" aria-label="${on?'Remove from':'Add to'} parlay">${on?'✓':'+'}</button></div>`}
 const am=a=>(a>0?'+':'')+a,SH={fanduel:'FD',draftkings:'DK'};
-const px=(l,p)=>{const x=priceOf(l);return x?`${SH[x.bk]} ${am(x.price)}`:IX[l.sp]?'no price':'…'};
+const px=(l,p)=>{const x=priceOf(l);return x?`${SH[x.bk]} ${am(x.price)}`:IX[l.sp]||okS[l.sp]?.lines?'no price':'…'};
 let R=[];const reg=l=>R.push(l)-1;
 /* ---------- screens ---------- */
 const chips=(o,cur,k)=>`<div class="chips">${o.map(([v,n])=>`<button data-${k}="${v}" aria-pressed="${v==cur}">${esc(n)}</button>`).join('')}</div>`;
